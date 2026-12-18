@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bodega High Suspension®</title>
+<link rel="manifest" href="data:application/json,%7B%22name%22%3A%22Bodega%20HS%22%2C%22display%22%3A%22standalone%22%2C%22start_url%22%3A%22.%22%7D">
+<meta name="robots" content="noindex">
+<style>
+:root{--or:#F87931;--ne:#141414;--gr:#6b6b6b;--bg:#f6f4f1;--ok:#0d5a26;--okb:#d7f5e0;--ma:#7a4a00;--mab:#ffe9b8;--ro:#8a1610;--rob:#ffd9d6;--bd:#e2ddd6}
+*{box-sizing:border-box}
+body{margin:0;font:17px/1.35 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ne);-webkit-text-size-adjust:100%}
+header{background:var(--ne);color:#fff;padding:10px 12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;position:sticky;top:0;z-index:5}
+header b{font-size:18px}header b span{color:var(--or)}
+header input{flex:1 1 140px;min-width:120px;padding:10px;border-radius:10px;border:0;font-size:16px}
+nav{display:grid;grid-template-columns:repeat(var(--nt,5),1fr);gap:5px;padding:10px 8px 0}
+nav button{padding:12px 2px;border-radius:12px;border:2px solid var(--bd);background:#fff;font-weight:700;font-size:13px;color:var(--ne)}
+nav button[aria-pressed=true]{background:var(--or);border-color:var(--or);color:#fff}
+main{padding:10px;max-width:640px;margin:0 auto}
+.card{background:#fff;border:1px solid var(--bd);border-radius:14px;padding:12px;margin-top:10px}
+label{display:block;font-weight:700;margin:2px 0 6px}
+input.big{width:100%;padding:14px;font-size:20px;border-radius:12px;border:2px solid var(--bd)}
+input.big:focus{outline:3px solid var(--or);border-color:var(--or)}
+button.go{width:100%;margin-top:10px;padding:16px;border-radius:12px;border:0;background:var(--ne);color:#fff;font-size:18px;font-weight:800}
+button.go:disabled{opacity:.5}
+button.mot{padding:12px 14px;border-radius:12px;border:2px solid var(--bd);background:#fff;font-weight:700;font-size:16px}
+button.mot[aria-pressed=true]{border-color:var(--or);background:#fff1e6}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.nom{font-size:19px;font-weight:800}
+.ub{display:inline-block;margin-top:6px;padding:6px 12px;border-radius:10px;background:var(--ne);color:#fff;font-size:22px;font-weight:800}
+.stk{margin-top:8px;font-size:18px}.stk b{font-size:26px}
+.msg{margin-top:10px;padding:12px;border-radius:12px;font-weight:700;display:none}
+.msg.ok{display:block;background:var(--okb);color:var(--ok)}.msg.am{display:block;background:var(--mab);color:var(--ma)}.msg.no{display:block;background:var(--rob);color:var(--ro)}
+.sug{display:block;width:100%;text-align:left;margin-top:6px;padding:12px;border-radius:12px;border:1px solid var(--bd);background:#fff;font-size:16px}
+.sug small{color:var(--gr);display:block}
+.log div{padding:8px 0;border-bottom:1px solid var(--bd);font-size:15px}
+.note{color:var(--gr);font-size:14px;margin-top:8px}
+h2{font-size:16px;margin:0 0 4px;color:var(--gr);text-transform:uppercase;letter-spacing:.04em}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.login{max-width:380px;margin:40px auto;padding:0 14px}
+.login h1{font-size:22px}.login h1 span{color:var(--or)}
+.cam{margin-top:8px;padding:10px 12px;border-radius:12px;border:2px solid var(--bd);background:#fff;font-weight:700;font-size:15px}
+#vid{width:100%;max-height:260px;border-radius:12px;background:#000;margin-top:8px}
+header button{background:transparent;border:1px solid #666;color:#fff;border-radius:8px;padding:8px 10px;font-size:14px}
+.vt{border:4px solid var(--or);border-radius:14px;padding:10px;background:#fff;margin-top:10px}
+.it{display:flex;gap:10px;align-items:center;padding:8px;margin:6px 0;border:2px solid #d5d9e0;border-radius:10px;background:#fafafa}
+.it .im{width:96px;height:96px;flex:0 0 96px;display:flex;align-items:center;justify-content:center;background:#fff;border-radius:8px;font-size:34px}
+.it .im img{max-width:100%;max-height:100%;object-fit:contain}
+.it .tt{flex:1;font-weight:700;font-size:17px}.it .qq{font-size:34px;font-weight:800}
+.llev{display:flex;gap:8px;align-items:center;padding:8px 10px;margin:4px 0;border-radius:8px;background:var(--okb);font-size:16px}
+.llev span{flex:1}
+.paq{background:#f4f7ff;border:3px dashed #3b5bdb;border-radius:12px;padding:8px;margin:8px 0}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.chips button,.sm{padding:9px 12px;border-radius:999px;border:2px solid var(--bd);background:#fff;font-weight:700;font-size:14px}
+.chips button[aria-pressed=true]{background:var(--or);border-color:var(--or);color:#fff}
+.sm{border-radius:10px}.sm.pr{background:var(--ne);border-color:var(--ne);color:#fff}
+.fila{padding:10px 0;border-bottom:1px solid var(--bd)}.fila b{font-size:17px}
+.mv div{font-size:14px;padding:3px 0}
+.ed{display:flex;gap:6px;margin-top:6px;align-items:center;flex-wrap:wrap}.ed input{flex:1 1 150px;padding:10px;font-size:16px;border:2px solid var(--bd);border-radius:10px}
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:20;display:flex;align-items:center;justify-content:center;padding:16px}
+.ov[hidden]{display:none}.ov .card{width:100%;max-width:400px;margin:0}
+.us{border:1px solid var(--bd);border-radius:12px;padding:10px;margin-top:8px}
+.us .row button{padding:9px 12px;border-radius:10px;border:2px solid var(--bd);background:#fff;font-weight:700;font-size:14px}
+.tag{display:inline-block;padding:2px 8px;border-radius:999px;background:var(--mab);color:var(--ma);font-size:12px;font-weight:700;margin-left:4px}
+.tag.ok{background:var(--okb);color:var(--ok)}.tag.no{background:var(--rob);color:var(--ro)}
+</style>
+</head>
+<body>
+<div class="ov" id="mc" hidden>
+  <div class="card">
+    <h2 id="mct" style="font-size:20px;color:var(--ne);text-transform:none;letter-spacing:0">Cambia tu clave</h2>
+    <p class="note" id="mcn"></p>
+    <label for="n1">Clave nueva (mínimo 8 caracteres)</label><input class="big" id="n1" type="password" autocomplete="new-password">
+    <label for="n2" style="margin-top:10px">Repite la clave nueva</label><input class="big" id="n2" type="password" autocomplete="new-password">
+    <button class="go" id="mcok" type="button">Guardar clave nueva</button>
+    <button class="go" id="mccan" type="button" style="background:#fff;color:var(--ne);border:2px solid var(--bd)">Cancelar</button>
+    <div class="msg" id="mcm" role="status"></div>
+  </div>
+</div>
+<div class="login" id="lg">
+  <h1>High <span>Suspension</span>® · Bodega</h1>
+  <div class="card">
+    <label for="u">Usuario</label><input class="big" id="u" autocomplete="username" autocapitalize="none" placeholder="ej: vincenzo">
+    <label for="p" style="margin-top:10px">Clave</label><input class="big" id="p" type="password" autocomplete="current-password">
+    <button class="go" id="entrar" type="button">Entrar</button>
+    <div class="msg" id="lmsg" role="status"></div>
+  </div>
+</div>
+<div id="app" hidden>
+<header><b>High <span>Suspension</span>® · Bodega</b><span id="yo" style="flex:1 1 auto;font-size:15px;opacity:.9"></span><button id="clave" type="button">Cambiar clave</button><button id="salir" type="button">Salir</button></header>
+<nav id="tabs"></nav>
+<main>
+  <div class="card" id="fl">
+    <div id="vcod">
+      <label for="cod" id="lcod">Código</label>
+      <input class="big" id="cod" inputmode="text" autocomplete="off" autocapitalize="characters" placeholder="Escanea o escribe código o nombre">
+      <button class="cam" id="camb" type="button">📷 Escanear con la cámara</button>
+      <video id="vid" playsinline muted hidden></video>
+    </div>
+    <div id="sug"></div>
+    <div id="prod"></div>
+    <div id="cantbox" hidden>
+      <label for="qty" id="lqty">Cantidad</label>
+      <input class="big" id="qty" inputmode="numeric" autocomplete="off" placeholder="Cantidad">
+      <div class="row" id="mots"></div>
+      <button class="go" id="ok" type="button">Guardar</button>
+    </div>
+    <div class="msg" id="msg" role="status" aria-live="polite"></div>
+  </div>
+  <div id="vventas" hidden></div>
+  <div id="vinv" hidden></div>
+  <div id="vadmin" hidden></div>
+  <div class="card log" id="logc" hidden><h2>Esta sesión</h2><div id="log"></div></div>
+  <p class="note" id="pie"></p>
+</main>
+</div>
+<script>
+(function () {
+  const URL_ = 'https://vmxdngfbkaeeyzfvphqv.supabase.co';
+  const KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZteGRuZ2Zia2FlZXl6ZnZwaHF2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODg0NTM4MjksImV4cCI6MjEwNDAyOTgyOX0.lLxmsb2GkDM-hDGhdqDHVpYgpePx9z5NO_Rej93oUIM';
+  const DOM = '@bodega.highsuspension.cl';
+  const $ = (s) => document.querySelector(s);
+  const mk = (t, x, c) => { const e = document.createElement(t); if (x != null) e.textContent = x; if (c) e.className = c; return e; };
+  const bt = (t, c, f) => { const b = mk('button', t, c); b.type = 'button'; if (f) b.addEventListener('click', f); return b; };
+  const TABS = [['ventas', '🛒 Ventas'], ['inv', '📦 Inventario'], ['contar', '📋 Contar'], ['entrada', '⬇️ Entrada'], ['salida', '⬆️ Salida']];
+  const MOT = { entrada: [['INGRESO', '📥 Ingreso (compra)'], ['DEVOLUCION', '↩️ Devolución']], salida: [['PRESENCIAL', '🏪 Presencial'], ['WSP', '🟢 WhatsApp'], ['TRASPASO', '🔁 Traspaso']] };
+  const S = { admin: false, pw0: '', modo: 'ventas', sel: null, mot: null, ocupado: false, log: [], ses: null, nombre: '', edit: false };
+  const V = { cola: [], cur: null, fase: 'armar', imgs: {}, tried: new Set(), sin: [], pend: null, msg: null, conf: null, ocupado: false, cargando: false, cargada: false };
+  const I = { filtro: 'todos', q: '', total: 0, filas: [], ficha: null, msg: null };
+  const ld = () => { try { return JSON.parse(localStorage.getItem('hs-bodega-ses') || 'null'); } catch (e) { return null; } };
+  const sv = (s) => { try { s ? localStorage.setItem('hs-bodega-ses', JSON.stringify(s)) : localStorage.removeItem('hs-bodega-ses'); } catch (e) {} };
+  const sonar = (ok) => { try { if (navigator.vibrate) navigator.vibrate(ok ? 60 : [120, 60, 120]); } catch (e) {} };
+  const decir = (t, k, id) => { const m = $(id || '#msg'); m.className = 'msg ' + (k || ''); m.textContent = t || ''; m.style.display = t ? '' : 'none'; };
+  const fh = (iso) => { const d = new Date(iso); return isNaN(d) ? '' : new Intl.DateTimeFormat('es-CL', { timeZone: 'America/Santiago', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).format(d); };
+
+  async function auth(path, body, method, tok) {
+    const r = await fetch(URL_ + '/auth/v1/' + path, { method: method || 'POST', headers: { apikey: KEY, 'Content-Type': 'application/json', Authorization: 'Bearer ' + (tok || KEY) }, body: JSON.stringify(body) });
+    const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.msg || j.error_description || j.message || 'Error ' + r.status); return j;
+  }
+  async function refrescar() {
+    if (!S.ses) throw new Error('Sesión cerrada');
+    if (S.ses.expires_at * 1000 - Date.now() > 60000) return;
+    const j = await auth('token?grant_type=refresh_token', { refresh_token: S.ses.refresh_token });
+    S.ses = { access_token: j.access_token, refresh_token: j.refresh_token, expires_at: j.expires_at }; sv(S.ses);
+  }
+  async function rpc(fn, args) {
+    await refrescar();
+    const r = await fetch(URL_ + '/rest/v1/rpc/' + fn, { method: 'POST', headers: { apikey: KEY, Authorization: 'Bearer ' + S.ses.access_token, 'Content-Type': 'application/json' }, body: JSON.stringify(args || {}) });
+    const j = await r.json().catch(() => null);
+    if (!r.ok) { const m = (j && (j.message || j.hint)) || 'Error ' + r.status; if (r.status === 401) salir(); throw new Error(String(m).replace(/^P0001:\s*/, '').slice(0, 200)); }
+    return j;
+  }
+  function salir() { S.ses = null; sv(null); stopCam(); $('#app').hidden = true; $('#lg').hidden = false; $('#p').value = ''; }
+  async function entrar() {
+    const u = $('#u').value.trim().toLowerCase().replace(/\s+/g, ''), p = $('#p').value;
+    if (!u || !p) return decir('Escribe usuario y clave.', 'no', '#lmsg');
+    $('#entrar').disabled = true; decir('Entrando…', 'am', '#lmsg');
+    try {
+      S.pw0 = p;
+      const j = await auth('token?grant_type=password', { email: u.includes('@') ? u : u + DOM, password: p });
+      S.ses = { access_token: j.access_token, refresh_token: j.refresh_token, expires_at: j.expires_at }; sv(S.ses);
+      await abrir();
+    } catch (e) { decir(/invalid/i.test(e.message) ? 'Usuario o clave incorrectos.' : e.message, 'no', '#lmsg'); }
+    $('#entrar').disabled = false;
+  }
+  async function abrir() {
+    const yo = await rpc('bodega_yo'); S.nombre = yo.nombre; S.edit = !!yo.puede_editar; S.admin = yo.rol === 'admin';
+    $('#yo').textContent = '👤 ' + S.nombre; $('#lg').hidden = true; $('#app').hidden = false; decir('', '', '#lmsg');
+    armarTabs(); ir('ventas');
+    if (yo.debe_cambiar_clave) claveModal(true);
+  }
+  $('#entrar').addEventListener('click', entrar);
+  $('#p').addEventListener('keydown', (e) => { if (e.key === 'Enter') entrar(); });
+  $('#salir').addEventListener('click', salir);
+  function claveModal(forzado) {
+    $('#mc').hidden = false; $('#n1').value = ''; $('#n2').value = ''; decir('', '', '#mcm');
+    $('#mct').textContent = forzado ? 'Primer ingreso: cambia tu clave' : 'Cambiar clave';
+    $('#mcn').textContent = forzado ? 'La clave que te dieron es temporal. Para seguir, elige una clave nueva que solo tú conozcas.' : '';
+    $('#mccan').hidden = !!forzado; $('#mc').dataset.f = forzado ? '1' : ''; setTimeout(() => $('#n1').focus(), 30);
+  }
+  async function guardarClave() {
+    const a = $('#n1').value, b = $('#n2').value, forz = $('#mc').dataset.f === '1';
+    if (a.length < 8) return decir('La clave debe tener 8 caracteres o más.', 'no', '#mcm');
+    if (a !== b) return decir('Las dos claves no son iguales.', 'no', '#mcm');
+    if (S.pw0 && a === S.pw0) return decir('Elige una clave distinta a la temporal.', 'no', '#mcm');
+    $('#mcok').disabled = true; decir('Guardando…', 'am', '#mcm');
+    try {
+      await refrescar(); await auth('user', { password: a }, 'PUT', S.ses.access_token);
+      if (forz) await rpc('bodega_clave_cambiada');
+      S.pw0 = ''; $('#mc').hidden = true; $('#n1').value = ''; $('#n2').value = ''; decir(forz ? '✓ Clave nueva guardada. Ya puedes trabajar.' : '✓ Clave cambiada.', 'ok');
+    } catch (e) { decir('⛔ ' + (/same|different/i.test(e.message) ? 'Elige una clave distinta a la actual.' : e.message), 'no', '#mcm'); }
+    $('#mcok').disabled = false;
+  }
+  $('#mcok').addEventListener('click', guardarClave);
+  $('#n2').addEventListener('keydown', (e) => { if (e.key === 'Enter') guardarClave(); });
+  $('#mccan').addEventListener('click', () => { $('#mc').hidden = true; });
+  $('#clave').addEventListener('click', () => claveModal(false));
+
+  const tabs = $('#tabs');
+  function armarTabs() {
+    tabs.replaceChildren(); const lst = TABS.concat(S.admin ? [['admin', '⚙️ Admin']] : []); tabs.style.setProperty('--nt', lst.length);
+    lst.forEach(([k, t]) => { const b = mk('button', t); b.type = 'button'; b.dataset.k = k; b.addEventListener('click', () => ir(k)); tabs.append(b); });
+  }
+  const PIE = {
+    ventas: 'Ventas de Mercado Libre y Shopify por armar: ves la foto y lo que pidió el cliente, pinchas cada pieza que lleva y al final la etiqueta. Es lo mismo que ARMADO en la Central.',
+    inv: 'Revisa tu inventario: busca por código, nombre o ubicación, o filtra por stock bajo, en cero, sin ubicación, etc.',
+    contar: 'Cuenta lo que hay en el estante sin mirar el sistema. Si la diferencia es chica, el stock se ajusta solo y queda para revisión. Si es grande, queda pendiente hasta que lo apruebe Diego.',
+    entrada: 'Entrada de mercadería: ingreso por compra o devolución de cliente.',
+    admin: 'Administración: aprobar conteos, usuarios y reglas del conteo. Solo lo ves tú.',
+    salida: 'Salidas sin venta: presencial, WhatsApp y traspaso. Las ventas de Mercado Libre y Shopify se hacen en la pestaña Ventas.'
+  };
+  function ir(k) {
+    S.modo = k; S.sel = null; S.mot = null; stopCam(); $('#cod').value = ''; $('#qty').value = ''; $('#sug').replaceChildren(); $('#prod').replaceChildren(); $('#cantbox').hidden = true; decir('');
+    tabs.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.k === k)));
+    const clasico = ['contar', 'entrada', 'salida'].includes(k);
+    $('#fl').hidden = !clasico; $('#vventas').hidden = k !== 'ventas'; $('#vinv').hidden = k !== 'inv'; $('#vadmin').hidden = k !== 'admin';
+    $('#pie').textContent = PIE[k];
+    $('#logc').style.display = (k === 'inv' || k === 'admin') ? 'none' : '';
+    if (clasico) $('#cod').focus();
+    if (k === 'ventas') ventas(true);
+    if (k === 'inv') inventario(true);
+    if (k === 'admin') admin();
+  }
+
+  // ---------- Contar / Entrada / Salida ----------
+  function mostrar(p) {
+    S.sel = p; $('#sug').replaceChildren();
+    const c = $('#prod'); c.replaceChildren();
+    const box = mk('div'); box.style.marginTop = '10px';
+    box.append(mk('div', p.sku + ' · ' + p.nombre, 'nom'), mk('span', p.ubicacion ? 'Ubicación ' + p.ubicacion : 'Sin ubicación', 'ub'));
+    if (S.modo !== 'contar') { const s = mk('div', null, 'stk'); s.append(document.createTextNode('Stock en sistema: '), mk('b', String(+p.stock))); box.append(s); }
+    c.append(box);
+    $('#cantbox').hidden = false;
+    $('#lqty').textContent = S.modo === 'contar' ? 'Cantidad que CONTASTE' : 'Cantidad';
+    const mots = $('#mots'); mots.replaceChildren(); S.mot = null;
+    (MOT[S.modo] || []).forEach(([k, t], i) => { const b = mk('button', t, 'mot'); b.type = 'button'; b.setAttribute('aria-pressed', 'false'); b.addEventListener('click', () => { S.mot = k; mots.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); }); mots.append(b); if (i === 0 && S.modo === 'entrada') b.click(); });
+    $('#ok').textContent = S.modo === 'contar' ? 'Guardar conteo' : S.modo === 'entrada' ? 'Guardar entrada' : 'Guardar salida';
+    $('#qty').value = ''; $('#qty').focus();
+  }
+  async function buscar() {
+    const v = $('#cod').value.trim(); if (!v || S.ocupado) return;
+    decir('Buscando…', 'am');
+    try {
+      const lst = await rpc('bodega_buscar', { p_q: v });
+      const sg = $('#sug'); sg.replaceChildren(); $('#prod').replaceChildren(); $('#cantbox').hidden = true; S.sel = null;
+      if (!lst.length) { decir('No encontré «' + v + '». Si es un kit, hazlo desde la Central.', 'no'); sonar(false); return; }
+      if (lst.length === 1 && lst[0].exacto) { decir(''); return mostrar(lst[0]); }
+      decir(lst.length + ' resultado(s). Toca el correcto:', 'am');
+      lst.forEach((p) => { const b = mk('button', p.sku + ' · ' + p.nombre, 'sug'); b.type = 'button'; b.append(mk('small', (p.ubicacion ? 'Ubicación ' + p.ubicacion : 'Sin ubicación') + (S.modo === 'contar' ? '' : ' · stock ' + (+p.stock)))); b.addEventListener('click', () => { decir(''); mostrar(p); }); sg.append(b); });
+    } catch (e) { decir('⛔ ' + e.message, 'no'); sonar(false); }
+  }
+  $('#cod').addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); buscar(); } });
+
+  // Cámara: BarcodeDetector si existe; si no, ZXing cargado al momento. Cada pantalla dice qué hacer con lo leído.
+  let stream = null, rafId = 0, zxr = null, alLeer = null;
+  function stopCam() { if (rafId) cancelAnimationFrame(rafId); rafId = 0; if (zxr) { try { zxr.reset(); } catch (e) {} zxr = null; } if (stream) { stream.getTracks().forEach((t) => t.stop()); stream = null; } alLeer = null; document.querySelectorAll('video.camv').forEach((v) => { v.srcObject = null; v.remove(); }); const v0 = $('#vid'); if (v0) { v0.srcObject = null; v0.hidden = true; } document.querySelectorAll('.camb').forEach((b) => { b.textContent = '📷 Escanear con la cámara'; }); }
+  async function cam(btn, video, fn) {
+    if (stream || zxr) return stopCam();
+    alLeer = fn; const hecho = (txt) => { const f = alLeer; stopCam(); sonar(true); if (f) f(txt); };
+    try {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('Este navegador no deja usar la cámara. Escribe el código.');
+      if ('BarcodeDetector' in window) {
+        const det = new BarcodeDetector();
+        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
+        video.srcObject = stream; video.hidden = false; await video.play(); btn.textContent = '✖ Cerrar cámara';
+        const loop = async () => { if (!stream) return; try { const r = await det.detect(video); if (r.length) return hecho(r[0].rawValue); } catch (e) {} rafId = requestAnimationFrame(loop); };
+        loop();
+      } else {
+        if (!window.ZXing) await new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js'; s.onload = ok; s.onerror = () => no(new Error('No pude cargar el lector de la cámara. Escribe el código.')); document.head.append(s); });
+        zxr = new ZXing.BrowserMultiFormatReader(); video.hidden = false; btn.textContent = '✖ Cerrar cámara';
+        zxr.decodeFromConstraints({ video: { facingMode: 'environment' } }, video, (res) => { if (res) hecho(res.getText()); });
+      }
+    } catch (e) { stopCam(); throw e; }
+  }
+  $('#camb').classList.add('camb');
+  $('#camb').addEventListener('click', () => cam($('#camb'), $('#vid'), (t) => { $('#cod').value = t; buscar(); }).catch((e) => decir('⛔ ' + e.message, 'no')));
+  // Botón de cámara para otros campos (ventas, inventario)
+  function botonCam(input, enviar) {
+    const w = mk('div'), b = bt('📷 Escanear con la cámara', 'cam camb'), v = mk('video', null, 'camv'); v.id = ''; v.setAttribute('playsinline', ''); v.muted = true; v.hidden = true; v.style.cssText = 'width:100%;max-height:240px;border-radius:12px;background:#000;margin-top:8px';
+    b.addEventListener('click', () => cam(b, v, (t) => { input.value = t; enviar(); }).catch((e) => decir('⛔ ' + e.message, 'no')));
+    w.append(b, v); return w;
+  }
+
+  function anotar(t) { S.log.unshift(t); S.log = S.log.slice(0, 12); $('#logc').hidden = false; $('#log').replaceChildren(...S.log.map((x) => mk('div', x))); }
+  async function guardar() {
+    if (S.ocupado || !S.sel) return;
+    const n = Math.round(+String($('#qty').value).replace(',', '.'));
+    if ($('#qty').value.trim() === '' || !(n >= 0)) { decir('Escribe una cantidad válida.', 'no'); sonar(false); return $('#qty').focus(); }
+    if (S.modo !== 'contar' && n < 1) { decir('La cantidad debe ser 1 o más.', 'no'); sonar(false); return; }
+    if (S.modo !== 'contar' && !S.mot) { decir('Elige el motivo (' + MOT[S.modo].map((x) => x[1]).join(' / ') + ').', 'no'); sonar(false); return; }
+    S.ocupado = true; $('#ok').disabled = true; decir('Guardando…', 'am');
+    const p = S.sel;
+    try {
+      if (S.modo === 'contar') {
+        const r = await rpc('bodega_contar', { p_sku: p.sku, p_contado: n });
+        const d = +r.diferencia;
+        if (d === 0) { decir('✓ ' + p.sku + ': coincide con el sistema (' + n + ')', 'ok'); anotar('✓ ' + p.sku + ' · contado ' + n + ' · coincide'); }
+        else if (r.estado === 'AUTO') { decir('✓ ' + p.sku + ': contaste ' + n + ' y el sistema decía ' + r.sistema + '. Stock ajustado (' + (d > 0 ? '+' : '') + d + '). Queda para revisión.', 'ok'); anotar('✓ ' + p.sku + ' · contado ' + n + ' · ajustado ' + (d > 0 ? '+' : '') + d); }
+        else { decir('⚠️ ' + p.sku + ': contaste ' + n + ' y el sistema dice ' + r.sistema + ' (' + (d > 0 ? '+' : '') + d + '). Diferencia grande: queda PENDIENTE, la aprueba Diego. Vuelve a contar si no estás seguro.', 'am'); anotar('⚠️ ' + p.sku + ' · contado ' + n + ' · pendiente ' + (d > 0 ? '+' : '') + d); }
+        sonar(d === 0 || r.estado === 'AUTO');
+      } else {
+        const tipo = S.modo === 'entrada' ? 'ENTRADA' : 'SALIDA';
+        const r = await rpc('bodega_mover', { p_sku: p.sku, p_cantidad: n, p_tipo: tipo, p_motivo: S.mot });
+        decir('✓ ' + (tipo === 'ENTRADA' ? '⬇️ ENTRADA ' : '⬆️ SALIDA ') + n + ' × ' + p.sku + ' · ' + S.mot + (r && r.stock != null ? ' · queda ' + r.stock : ''), 'ok');
+        anotar('✓ ' + (tipo === 'ENTRADA' ? '+' : '−') + n + ' · ' + p.sku + ' · ' + S.mot + (r && r.stock != null ? ' · queda ' + r.stock : ''));
+        sonar(true);
+      }
+      S.sel = null; $('#prod').replaceChildren(); $('#cantbox').hidden = true; $('#cod').value = ''; $('#cod').focus();
+    } catch (e) { decir('⛔ ' + e.message + ' — no se guardó.', 'no'); sonar(false); }
+    S.ocupado = false; $('#ok').disabled = false;
+  }
+  $('#ok').addEventListener('click', guardar);
+  $('#qty').addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); guardar(); } });
+
+  // ---------- Inventario ----------
+  const FILTROS = [['todos', 'Todos'], ['bajo', 'Stock bajo'], ['cero', 'En cero'], ['neg', 'Negativo'], ['sinubic', 'Sin ubicación'], ['sinnombre', 'Sin nombre']];
+  async function inventario(nuevo) {
+    const el = $('#vinv');
+    if (nuevo) { I.ficha = null; I.msg = null; }
+    const card = mk('div', null, 'card');
+    const q = mk('input', null, 'big'); q.placeholder = 'Código, nombre o ubicación'; q.value = I.q; q.autocomplete = 'off'; q.autocapitalize = 'characters';
+    const go = async () => { I.q = q.value.trim(); I.ficha = null; await cargarInv(); };
+    q.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); go(); } });
+    const chips = mk('div', null, 'chips');
+    FILTROS.forEach(([k, t]) => { const b = bt(t, '', () => { I.filtro = k; I.ficha = null; cargarInv(); }); b.setAttribute('aria-pressed', String(I.filtro === k)); chips.append(b); });
+    card.append(mk('label', 'Buscar en el inventario'), q, botonCam(q, go), chips);
+    if (I.msg) card.append(mk('div', I.msg.t, 'msg ' + I.msg.k));
+    el.replaceChildren(card);
+    if (I.ficha) return pintarFicha(el);
+    const res = mk('div', null, 'card'); res.append(mk('div', 'Cargando…', 'note')); el.append(res);
+    if (nuevo || !I.cargado) await cargarInv(); else pintarLista(el);
+  }
+  async function cargarInv() {
+    const el = $('#vinv');
+    try { const r = await rpc('bodega_inventario', { p_filtro: I.filtro, p_q: I.q }); I.total = r.total; I.filas = r.filas; I.cargado = true; I.msg = null; }
+    catch (e) { I.msg = { t: '⛔ ' + e.message, k: 'no' }; I.filas = []; }
+    inventario(false);
+  }
+  function pintarLista(el) {
+    const c = mk('div', null, 'card');
+    c.append(mk('h2', I.total + ' producto(s)' + (I.total > I.filas.length ? ' · mostrando ' + I.filas.length + ': afina la búsqueda' : '')));
+    if (!I.filas.length) c.append(mk('div', 'Nada con ese filtro.', 'note'));
+    I.filas.forEach((p) => {
+      const f = mk('div', null, 'fila'); f.style.cursor = 'pointer';
+      f.append(mk('b', p.sku + ' · stock ' + (+p.stock)), mk('div', p.nombre), mk('div', (p.ubicacion ? '📍 ' + p.ubicacion : 'Sin ubicación') + (+p.stock_min ? ' · mínimo ' + (+p.stock_min) : ''), 'note'));
+      f.addEventListener('click', () => abrirFicha(p.sku)); c.append(f);
+    });
+    el.append(c);
+  }
+  async function abrirFicha(sku) {
+    try { I.ficha = await rpc('bodega_ficha', { p_sku: sku }); I.msg = null; } catch (e) { I.msg = { t: '⛔ ' + e.message, k: 'no' }; }
+    inventario(false);
+  }
+  function pintarFicha(el) {
+    const f = I.ficha, c = mk('div', null, 'card');
+    if (!f) { I.ficha = null; return; }
+    c.append(bt('← Volver a la lista', 'sm', () => { I.ficha = null; I.msg = null; inventario(false); }));
+    c.append(mk('div', f.sku + ' · ' + f.nombre, 'nom'), mk('span', f.ubicacion ? 'Ubicación ' + f.ubicacion : 'Sin ubicación', 'ub'));
+    const s = mk('div', null, 'stk'); s.append(document.createTextNode('Stock: '), mk('b', String(+f.stock))); if (+f.stock_min) s.append(document.createTextNode(' · mínimo ' + (+f.stock_min))); c.append(s);
+    if (f.oem) c.append(mk('div', 'OEM: ' + f.oem, 'note')); if (f.notas) c.append(mk('div', 'Notas: ' + f.notas, 'note'));
+    const msg = mk('div', null, 'msg'); c.append(msg);
+    const dec = (t, k) => { msg.className = 'msg ' + k; msg.textContent = t; msg.style.display = ''; };
+    c.append(mk('h2', 'Últimos movimientos'));
+    const mv = mk('div', null, 'mv'); (f.movs || []).forEach((m) => mv.append(mk('div', fh(m.fecha) + ' · ' + m.tipo + ' ' + (+m.cantidad) + ' · ' + (m.motivo || '') + (m.anulado ? ' · ANULADO' : '')))); if (!(f.movs || []).length) mv.append(mk('div', 'Sin movimientos.')); c.append(mv);
+    if (S.edit) {
+      c.append(mk('h2', 'Editar (tienes permiso)'));
+      const CAMPOS = [['nombre', 'Nombre / descripción', f.nombre], ['ubicacion', 'Ubicación', f.ubicacion], ['stock_min', 'Stock mínimo', String(+f.stock_min || 0)], ['notas', 'Notas', f.notas], ['oem', 'OEM', f.oem]];
+      CAMPOS.forEach(([k, t, v]) => {
+        const r = mk('div', null, 'ed'), lab = mk('div', t); lab.style.width = '100%'; lab.style.fontWeight = '700';
+        const inp = mk('input'); inp.value = v || ''; const b = bt('Guardar', 'sm pr', async () => {
+          if (b.disabled) return; b.disabled = true;
+          try { await rpc('bodega_editar', { p_sku: f.sku, p_campo: k, p_valor: inp.value }); I.ficha = await rpc('bodega_ficha', { p_sku: f.sku }); I.cargado = false; I.msg = { t: '✓ ' + t + ' guardado.', k: 'ok' }; inventario(false); }
+          catch (e) { dec('⛔ ' + e.message, 'no'); b.disabled = false; }
+        });
+        r.append(lab, inp, b); c.append(r);
+      });
+      const ra = mk('div', null, 'ed'), la = mk('div', 'Cambiar stock a (corrige el stock del sistema)'); la.style.cssText = 'width:100%;font-weight:700';
+      const ia = mk('input'); ia.inputMode = 'numeric'; ia.placeholder = 'Stock correcto'; const na = mk('input'); na.placeholder = 'Motivo (opcional)';
+      let pidio = false; const ba = bt('Ajustar stock', 'sm pr', async () => {
+        const n = Math.round(+String(ia.value).replace(',', '.'));
+        if (ia.value.trim() === '' || !(n >= 0)) return dec('Escribe el stock correcto (0 o más).', 'no');
+        if (!pidio) { pidio = true; ba.textContent = 'Toca otra vez para confirmar: ' + (+f.stock) + ' → ' + n; return; }
+        ba.disabled = true;
+        try { await rpc('bodega_ajustar_stock', { p_sku: f.sku, p_nuevo: n, p_nota: na.value }); I.ficha = await rpc('bodega_ficha', { p_sku: f.sku }); I.cargado = false; I.msg = { t: '✓ Stock ajustado a ' + n + '.', k: 'ok' }; inventario(false); }
+        catch (e) { dec('⛔ ' + e.message, 'no'); ba.disabled = false; pidio = false; ba.textContent = 'Ajustar stock'; }
+      });
+      ra.append(la, ia, na, ba); c.append(ra);
+    } else c.append(mk('div', 'Para cambiar datos o stock necesitas permiso de Diego.', 'note'));
+    el.append(c);
+  }
+
+  // ---------- Ventas por armar (igual que ARMADO de la Central) ----------
+  const ico = (c) => (/mercado/i.test(c) ? '🟡' : /web/i.test(c) ? '🛒' : '🏪');
+  const vk = (s) => s.canal + '|' + s.ref;
+  const hermanas = (x) => ((x && x.envio) ? V.cola.filter((y) => y !== x && y.envio === x.envio) : []);
+  async function ventas(recargar) {
+    const el = $('#vventas');
+    if (recargar || !V.cargada) {
+      if (V.cargando) return; V.cargando = true; el.replaceChildren(mk('div', 'Cargando ventas por armar…', 'card'));
+      try {
+        const C = await rpc('bodega_cola'); const arr = Array.isArray(C) ? C : [];
+        const k0 = V.cur ? vk(V.cur) : null; V.cola = arr; V.cur = arr.find((x) => vk(x) === k0) || arr[0] || null; if (!arr.find((x) => vk(x) === k0)) V.fase = 'armar';
+        V.sin = await rpc('bodega_sin_enlazar'); V.cargada = true;
+      } catch (e) { V.cargando = false; el.replaceChildren(mk('div', '⛔ No pude cargar las ventas: ' + e.message, 'msg no')); el.firstChild.style.display = 'block'; return; }
+      V.cargando = false;
+    }
+    pintarVentas(); imgsVentas();
+  }
+  async function imgsVentas() {
+    if (V.imgBusy || !V.cur) return;
+    const vista = [V.cur].concat(hermanas(V.cur)).concat(V.cola.filter((x) => x !== V.cur).slice(0, 2)); const claves = [];
+    vista.forEach((s) => (s.items || []).forEach((it) => { if (it.img && !(it.img in V.imgs) && !V.tried.has(it.img) && !claves.includes(it.img)) claves.push(it.img); }));
+    if (!claves.length) return;
+    V.imgBusy = true; const lote = claves.slice(0, 6); lote.forEach((c) => V.tried.add(c));
+    try { const d = await rpc('bodega_imgs', { p_claves: lote }); lote.forEach((c) => { V.imgs[c] = (d && d[c]) || ''; }); } catch (e) { lote.forEach((c) => { V.imgs[c] = ''; }); }
+    V.imgBusy = false; if ($('#vventas').querySelector('input:focus')) {} else pintarVentas(true); if (claves.length > lote.length) imgsVentas();
+  }
+  function tarjetaItem(it) {
+    const f = mk('div', null, 'it'), im = mk('div', null, 'im'), dat = it.img ? V.imgs[it.img] : '';
+    if (dat) { const g = document.createElement('img'); g.src = dat; g.alt = ''; g.onerror = () => { im.textContent = '📦'; }; im.append(g); } else im.textContent = (!it.img || (it.img in V.imgs)) ? '📦' : '…';
+    const tx = mk('div', null, 'tt'); tx.append(document.createTextNode(String(it.titulo || '').slice(0, 110))); if (it.sku) tx.append(mk('div', 'Código publicado: ' + it.sku, 'note'));
+    const q = mk('b', '× ' + it.cantidad, 'qq'); if (+it.cantidad > 1) q.style.color = '#c2410c';
+    f.append(im, tx, q); return f;
+  }
+  function pintarVentas(sinFoco) {
+    const el = $('#vventas'), s = V.cur, cola = V.cola;
+    const top = mk('div', null, 'row'); top.append(bt('↻ Actualizar ventas', 'sm', () => { V.pend = null; V.msg = null; ventas(true); }), mk('span', cola.length + ' ventas por armar', 'note'));
+    const card = mk('div', null, 'vt'); let foco = null;
+    if (!s) card.append(mk('div', 'No hay ventas por armar ✓', 'nom'));
+    else {
+      card.append(mk('div', ico(s.canal) + ' ' + s.canal + ' · ' + s.ref + (s.cliente ? ' · ' + String(s.cliente).slice(0, 30) : '') + (s.ts ? ' · ' + fh(s.ts) : ''), 'nom'));
+      const her = hermanas(s);
+      if (her.length) card.append(mk('div', '📦 PAQUETE: va en la misma caja y etiqueta que ' + her.map((h) => h.ref).join(', ') + '. Arma todas las ventas del paquete y pincha la etiqueta una sola vez.', 'paq'));
+      (s.items || []).forEach((it) => card.append(tarjetaItem(it)));
+      her.forEach((h) => { const hb = mk('div', null, 'paq'); hb.append(mk('b', '📦 TAMBIÉN VA EN ESTA CAJA · ' + ico(h.canal) + ' ' + h.ref + ((h.llevadas || []).length ? ' · ✓ ' + h.llevadas.length + ' pinchazo(s)' : ' · ⚠️ sin pinchar'))); (h.items || []).forEach((it) => hb.append(tarjetaItem(it))); hb.append(bt('Armar esta venta ahora', 'sm pr', () => { V.cur = h; V.fase = 'armar'; V.msg = null; V.pend = null; pintarVentas(); imgsVentas(); })); card.append(hb); });
+      const esp = s.esperado || []; if (esp.length) card.append(mk('div', 'Guía según catálogo: ' + esp.map((e) => e.sku + ' ×' + e.vendidas).join(' · ') + '. Es solo una guía.', 'note'));
+      const ll = s.llevadas || []; card.append(mk('b', 'Piezas pinchadas para esta venta (' + ll.length + ')'));
+      ll.forEach((l) => {
+        const r = mk('div', null, 'llev'); r.append(mk('span', '✓ ' + l.sku + ' · ' + String(l.nombre || '').slice(0, 50) + ' × ' + l.cantidad));
+        const b = bt('Deshacer', 'sm', async () => { if (V.ocupado) return; V.ocupado = true; b.disabled = true; try { await rpc('bodega_despinchar', { p_link_id: +l.link_id }); s.llevadas = s.llevadas.filter((x) => x !== l); V.msg = { t: '↩️ Deshecho: ' + l.cantidad + ' × ' + l.sku + ' vuelve al stock.', k: 'am' }; } catch (e) { V.msg = { t: '⛔ ' + e.message, k: 'no' }; } V.ocupado = false; pintarVentas(); }); r.append(b); card.append(r);
+      });
+      if (V.fase === 'armar') {
+        const code = mk('input', null, 'big'); code.placeholder = 'Pincha cada pieza que lleva esta venta'; code.autocomplete = 'off'; code.autocapitalize = 'characters'; code.style.borderColor = '#F87931'; code.style.marginTop = '10px';
+        const qty = mk('input', null, 'big'); qty.inputMode = 'numeric'; qty.value = '1'; qty.placeholder = 'Cantidad';
+        const pend = V.pend && V.pend.k === vk(s) ? V.pend : null;
+        const enviarCodigo = async () => {
+          const v = code.value.trim(); code.value = ''; if (!v || V.ocupado) return;
+          V.ocupado = true;
+          try {
+            const lst = await rpc('bodega_buscar', { p_q: v }); const p = lst.length === 1 ? lst[0] : (lst.find((x) => x.exacto) || null);
+            if (!p) { V.msg = { t: lst.length ? '⛔ «' + v + '» no es un código exacto. Pincha o escribe el código completo.' : '⛔ Código no existe: ' + v + '. Si es un KIT, pincha sus piezas una por una.', k: 'no' }; sonar(false); V.ocupado = false; return pintarVentas(); }
+            const sinN = (V.sin || []).filter((x) => String(x.sku).toUpperCase() === String(p.sku).toUpperCase()).reduce((a, x) => a + (+x.restante || 0), 0), cl = p.sku + '|' + vk(s);
+            if (sinN > 0 && V.conf !== cl) { V.conf = cl; V.msg = { t: '⚠️ Ya hay ' + sinN + ' pinchazo(s) de ' + p.sku + ' sin enlazar. Si ya lo pinchaste antes, no lo repitas: enlázalo en ENLACES (en la Central). Si es una pieza NUEVA, escanéala otra vez para confirmar.', k: 'am' }; sonar(false); V.ocupado = false; return pintarVentas(); }
+            V.pend = { sku: p.sku, nombre: p.nombre, ubic: p.ubicacion, k: vk(s) }; V.conf = null; V.msg = { t: '👉 ' + p.sku + ' · ' + String(p.nombre || '').slice(0, 50) + ' — escribe CUÁNTAS llevas y confirma', k: 'am' }; sonar(true);
+          } catch (e) { V.msg = { t: '⛔ ' + e.message, k: 'no' }; sonar(false); }
+          V.ocupado = false; pintarVentas();
+        };
+        const confirmar = async () => {
+          if (V.ocupado || !V.pend || V.pend.k !== vk(s)) return; const p = V.pend, n = Math.max(1, Math.round(+qty.value) || 1); V.pend = null; V.ocupado = true;
+          try { const r = await rpc('bodega_pinchar', { p_sku: p.sku, p_cantidad: n, p_canal: s.canal, p_ref: s.ref }); s.llevadas = (s.llevadas || []).concat([{ link_id: r.link_id, mov_id: r.mov_id, sku: p.sku, nombre: p.nombre, cantidad: n }]); V.conf = null; V.msg = { t: '✓ ' + n + ' × ' + p.sku + ' · ' + s.canal + ' ' + s.ref + (r && r.stock != null ? ' · queda ' + r.stock : ''), k: 'ok' }; sonar(true); anotar('✓ ' + n + ' × ' + p.sku + ' → ' + s.ref); }
+          catch (e) { V.msg = { t: '⛔ ' + e.message + ' — no se guardó.', k: 'no' }; sonar(false); }
+          V.ocupado = false; pintarVentas();
+        };
+        code.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); enviarCodigo(); } });
+        qty.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') { V.pend = null; V.msg = { t: 'Pinchazo cancelado. No se guardó nada.', k: 'am' }; pintarVentas(); } if (ev.key === 'Enter') { ev.preventDefault(); confirmar(); } });
+        if (pend) {
+          const bn = mk('div', '👉 ' + pend.sku + ' · ' + String(pend.nombre || '').slice(0, 60) + (pend.ubic ? ' · 📍' + pend.ubic : '') + ' — ¿CUÁNTAS?', 'msg am'); bn.style.display = 'block';
+          card.append(bn, qty, bt('Confirmar pinchazo', 'go', confirmar), bt('Cancelar', 'sm', () => { V.pend = null; V.msg = { t: 'Pinchazo cancelado. No se guardó nada.', k: 'am' }; pintarVentas(); })); foco = qty;
+        } else { card.append(code, botonCam(code, enviarCodigo)); foco = code; }
+        card.append(bt('✅ Listo: pasar a la etiqueta', 'go', () => {
+          if (!(s.llevadas || []).length) { V.msg = { t: 'Aún no has pinchado ninguna pieza de esta venta.', k: 'no' }; sonar(false); return pintarVentas(); }
+          const sinArmar = hermanas(s).filter((h) => !(h.llevadas || []).length);
+          if (sinArmar.length) { V.msg = { t: '⛔ Esta caja lleva más ventas sin armar: ' + sinArmar.map((h) => h.ref).join(', ') + '. Pincha también esas piezas (recuadro azul) antes de pasar a la etiqueta.', k: 'no' }; sonar(false); return pintarVentas(); }
+          const lev = new Map(); (s.llevadas || []).forEach((l) => lev.set(String(l.sku).toUpperCase(), (lev.get(String(l.sku).toUpperCase()) || 0) + (+l.cantidad || 0)));
+          const d = []; (s.esperado || []).forEach((e) => { const k = String(e.sku).toUpperCase(), got = lev.get(k) || 0; lev.delete(k); if (got < +e.vendidas) d.push('falta ' + (e.vendidas - got) + ' × ' + e.sku); else if (got > +e.vendidas) d.push('sobra ' + (got - e.vendidas) + ' × ' + e.sku); }); lev.forEach((n, k) => d.push('lleva ' + n + ' × ' + k + ' (no estaba en lo esperado)'));
+          const ck = 'ok|' + vk(s); if (d.length && V.conf !== ck) { V.conf = ck; V.msg = { t: '⚠️ No coincide con la guía del catálogo: ' + d.join(', ') + '. Si igual es correcto, toca Listo de nuevo.', k: 'am' }; sonar(false); return pintarVentas(); }
+          V.fase = 'etiqueta'; V.msg = null; V.conf = null; pintarVentas();
+        }));
+      } else {
+        card.append(mk('div', '✅ Pincha la ETIQUETA DE ENVÍO pegada en el paquete', 'nom'));
+        const lab = mk('input', null, 'big'); lab.placeholder = 'Escanea la etiqueta de envío'; lab.autocomplete = 'off'; lab.style.borderColor = '#1d7a3a';
+        const cerrar = async (cod, sin) => {
+          if (V.ocupado) return; V.ocupado = true;
+          try {
+            const r = await rpc('bodega_cerrar_venta', { p_canal: s.canal, p_ref: s.ref, p_codigo: cod }); const hs2 = hermanas(s).filter((h) => (h.llevadas || []).length);
+            for (const h of hs2) await rpc('bodega_cerrar_venta', { p_canal: h.canal, p_ref: h.ref, p_codigo: cod });
+            const extra = hs2.length ? ' También se cerraron ' + hs2.map((h) => h.ref).join(', ') + '.' : '';
+            V.msg = sin ? { t: '✓ ' + s.ref + ' cerrada sin etiqueta: las piezas ya están descontadas. Pega la etiqueta cuando la tengas.' + extra, k: 'am' } : (r && r.coincide === true ? { t: '✓ Etiqueta guardada y coincide con la venta. Cierra el paquete.' + extra, k: 'ok' } : { t: 'Etiqueta guardada (aún no se puede comparar con la venta). Revisa tú el pedido antes de cerrar el paquete.' + extra, k: 'am' });
+            sonar(true); V.cola = V.cola.filter((x) => x !== s && !hs2.includes(x)); V.cur = V.cola[0] || null; V.fase = 'armar';
+          } catch (e) { V.msg = { t: '⛔ ' + e.message, k: 'no' }; sonar(false); }
+          V.ocupado = false; pintarVentas(); imgsVentas();
+        };
+        lab.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); const v = lab.value.trim(); if (v) cerrar(v, false); } });
+        card.append(lab, botonCam(lab, () => { const v = lab.value.trim(); if (v) cerrar(v, false); }), bt('← Volver a las piezas', 'sm', () => { V.fase = 'armar'; V.msg = null; pintarVentas(); }), bt('📦 Cerrar SIN etiqueta (aún no la tengo)', 'sm', () => cerrar('(sin etiqueta)', true))); foco = lab;
+      }
+    }
+    const m = mk('div', V.msg ? V.msg.t : '', 'msg ' + (V.msg ? V.msg.k : '')); if (V.msg) m.style.display = 'block';
+    const q = mk('div', null, 'chips'); cola.slice(0, 14).forEach((x) => { const b = bt((hermanas(x).length ? '📦' : '') + ico(x.canal) + ' ' + x.ref + ' · ' + String(x.cliente || '').slice(0, 12), '', () => { V.cur = x; V.fase = 'armar'; V.msg = null; V.pend = null; pintarVentas(); imgsVentas(); }); b.setAttribute('aria-pressed', String(x === V.cur)); q.append(b); });
+    el.replaceChildren(top, m, card, mk('h2', 'Siguientes ventas (de la más antigua)'), q);
+    if (!sinFoco) setTimeout(() => { if (foco && foco.isConnected) { foco.focus(); try { foco.select(); } catch (e) {} } }, 30);
+  }
+
+
+  // ---------- Admin ----------
+  const A = { msg: null };
+  async function admin() {
+    const el = $('#vadmin'); if (!S.admin) return;
+    el.replaceChildren(mk('div', 'Cargando…', 'card'));
+    let co, us, cf;
+    try { [co, us, cf] = await Promise.all([rpc('bodega_admin_conteos'), rpc('bodega_admin_usuarios'), rpc('bodega_admin_config')]); }
+    catch (e) { const m = mk('div', '⛔ ' + e.message, 'msg no'); m.style.display = 'block'; return el.replaceChildren(m); }
+    const out = [];
+    const nota = (c) => { if (A.msg) { const m = mk('div', A.msg.t, 'msg ' + A.msg.k); m.style.display = 'block'; c.append(m); } };
+    const doble = (b, txt, fn) => { let p = false; b.addEventListener('click', async () => { if (!p) { p = true; const o = b.textContent; b.textContent = txt; setTimeout(() => { if (b.isConnected) { p = false; b.textContent = o; } }, 4000); return; } b.disabled = true; try { await fn(); } catch (e) { A.msg = { t: '⛔ ' + e.message, k: 'no' }; admin(); } }); };
+    const fila = (x, btns) => { const f = mk('div', null, 'fila'); const d = +x.diferencia; f.append(mk('b', x.sku + ' · ' + (x.contador || '—') + ' · ' + fh(x.fecha)), mk('div', x.nombre), mk('div', 'Sistema ' + (+x.stock_sistema) + ' → contado ' + (+x.contado) + ' (' + (d > 0 ? '+' : '') + d + ')' + (x.estado === 'RECONTAR' ? ' · RECONTAR' : ''), 'note')); const r = mk('div', null, 'row'); btns.forEach((b) => r.append(b)); f.append(r); return f; };
+    const acc = (id, a) => async () => { await rpc('bodega_admin_conteo', { p_id: id, p_accion: a }); A.msg = { t: '✓ Hecho (' + a + ').', k: 'ok' }; admin(); };
+    // Conteos
+    const c1 = mk('div', null, 'card'); c1.append(mk('h2', 'Diferencias grandes · pendientes de Aplicar (' + co.pendientes.length + ')')); nota(c1);
+    if (!co.pendientes.length) c1.append(mk('div', 'Nada pendiente ✓', 'note'));
+    co.pendientes.forEach((x) => { const a = bt('Aplicar', 'sm pr'), r = bt('Recontar', 'sm'); doble(a, '¿Seguro? Cambia el stock', acc(x.id, 'aplicar')); r.addEventListener('click', async () => { r.disabled = true; try { await acc(x.id, 'recontar')(); } catch (e) { A.msg = { t: '⛔ ' + e.message, k: 'no' }; admin(); } }); c1.append(fila(x, [a, r])); });
+    const c2 = mk('div', null, 'card'); c2.append(mk('h2', 'Ajustes automáticos por revisar (' + co.auto.length + ')'));
+    if (!co.auto.length) c2.append(mk('div', 'Nada por revisar ✓', 'note'));
+    co.auto.forEach((x) => { const r = bt('Revisado', 'sm pr'), d = bt('Deshacer', 'sm'); r.addEventListener('click', async () => { r.disabled = true; try { await acc(x.id, 'revisar')(); } catch (e) { A.msg = { t: '⛔ ' + e.message, k: 'no' }; admin(); } }); doble(d, '¿Seguro? Devuelve el stock', acc(x.id, 'deshacer')); c2.append(fila(x, [r, d])); });
+    // Usuarios
+    const c3 = mk('div', null, 'card'); c3.append(mk('h2', 'Usuarios de bodega'));
+    us.forEach((u) => {
+      const b = mk('div', null, 'us'); const h = mk('b', u.nombre + ' (' + u.usuario + ')'); if (u.rol === 'admin') h.append(mk('span', 'admin', 'tag ok')); if (!u.activo) h.append(mk('span', 'desactivado', 'tag no')); if (u.debe_cambiar_clave) h.append(mk('span', 'clave temporal', 'tag')); b.append(h);
+      const r = mk('div', null, 'row');
+      const set = (act, ed) => async () => { await rpc('bodega_admin_usuario_set', { p_user_id: u.user_id, p_activo: act, p_puede_editar: ed }); A.msg = { t: '✓ Usuario actualizado.', k: 'ok' }; admin(); };
+      if (!u.yo) { const ba = bt(u.activo ? 'Desactivar' : 'Activar', ''); doble(ba, '¿Seguro?', set(!u.activo, null)); r.append(ba); }
+      const be = bt(u.puede_editar ? '✏️ Edita inventario: SÍ' : '✏️ Edita inventario: NO', ''); be.addEventListener('click', async () => { be.disabled = true; try { await set(null, !u.puede_editar)(); } catch (e) { A.msg = { t: '⛔ ' + e.message, k: 'no' }; admin(); } }); r.append(be);
+      b.append(r);
+      const rc = mk('div', null, 'ed'); const ic = mk('input'); ic.placeholder = 'Clave temporal nueva (8+)'; ic.type = 'text'; ic.autocomplete = 'off';
+      const bc = bt('Restablecer clave', 'sm'); bc.addEventListener('click', async () => { if (ic.value.length < 8) { A.msg = { t: 'La clave temporal debe tener 8 caracteres o más.', k: 'no' }; return admin(); } bc.disabled = true; try { await rpc('bodega_admin_reset_clave', { p_user_id: u.user_id, p_clave: ic.value }); A.msg = { t: '✓ Clave restablecida: ' + u.nombre + ' deberá cambiarla al entrar.', k: 'ok' }; } catch (e) { A.msg = { t: '⛔ ' + e.message, k: 'no' }; } admin(); });
+      rc.append(ic, bc); b.append(rc); c3.append(b);
+    });
+    const nu = mk('div', null, 'us'); nu.append(mk('b', 'Crear usuario nuevo'));
+    const iu = mk('input'), inn = mk('input'), ip = mk('input'), ie = mk('input'); ie.type = 'checkbox'; iu.placeholder = 'Usuario (ej: pedro)'; inn.placeholder = 'Nombre completo'; ip.placeholder = 'Clave temporal (8+)'; ip.autocomplete = 'off';
+    [iu, inn, ip].forEach((i) => { i.style.cssText = 'width:100%;padding:10px;font-size:16px;border:2px solid #e2ddd6;border-radius:10px;margin-top:6px'; iu.autocapitalize = 'none'; });
+    const le = mk('label'); le.style.cssText = 'display:flex;gap:8px;align-items:center;font-weight:600;margin-top:8px'; le.append(ie, document.createTextNode('Puede editar el inventario'));
+    const bn = bt('Crear usuario', 'go'); bn.addEventListener('click', async () => { bn.disabled = true; try { await rpc('bodega_admin_crear_usuario', { p_usuario: iu.value, p_nombre: inn.value, p_clave: ip.value, p_puede_editar: ie.checked }); A.msg = { t: '✓ Usuario creado. Entra con usuario «' + iu.value.trim().toLowerCase() + '» y la clave temporal; la página le pedirá cambiarla.', k: 'ok' }; } catch (e) { A.msg = { t: '⛔ ' + e.message, k: 'no' }; } admin(); });
+    nu.append(iu, inn, ip, le, bn); c3.append(nu);
+    // Parámetros
+    const c4 = mk('div', null, 'card'); c4.append(mk('h2', 'Reglas del conteo automático'));
+    c4.append(mk('div', 'Una diferencia se ajusta sola si es de hasta «siempre» unidades, o si no pasa del máximo de unidades Y del máximo de %. Lo demás queda pendiente para ti. Vale también para la Central.', 'note'));
+    [['conteo_auto_siempre_hasta', 'Siempre automático hasta (unidades)'], ['conteo_auto_max_unidades', 'Máximo de unidades automáticas'], ['conteo_auto_max_pct', 'Máximo en % del stock']].forEach(([k, t]) => {
+      const r = mk('div', null, 'ed'), l = mk('div', t); l.style.cssText = 'width:100%;font-weight:700'; const i = mk('input'); i.inputMode = 'numeric'; i.value = cf[k] || '';
+      const b = bt('Guardar', 'sm pr'); b.addEventListener('click', async () => { b.disabled = true; try { await rpc('bodega_admin_config_set', { p_clave: k, p_valor: i.value.trim() }); A.msg = { t: '✓ Regla guardada.', k: 'ok' }; } catch (e) { A.msg = { t: '⛔ ' + e.message, k: 'no' }; } admin(); });
+      r.append(l, i, b); c4.append(r);
+    });
+    A.msg = null; el.replaceChildren(c1, c2, c3, c4);
+  }
+
+  S.ses = ld(); if (S.ses) abrir().catch(() => salir());
+})();
+</script>
+</body>
+</html>
