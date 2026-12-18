@@ -125,7 +125,7 @@ header button{background:transparent;border:1px solid #666;color:#fff;border-rad
   const TABS = [['ventas', '🛒 Ventas'], ['inv', '📦 Inventario'], ['contar', '📋 Contar'], ['entrada', '⬇️ Entrada'], ['salida', '⬆️ Salida']];
   const MOT = { entrada: [['INGRESO', '📥 Ingreso (compra)'], ['DEVOLUCION', '↩️ Devolución']], salida: [['PRESENCIAL', '🏪 Presencial'], ['WSP', '🟢 WhatsApp'], ['TRASPASO', '🔁 Traspaso']] };
   const S = { admin: false, pw0: '', modo: 'ventas', sel: null, mot: null, ocupado: false, log: [], ses: null, nombre: '', edit: false };
-  const V = { cola: [], cur: null, fase: 'armar', imgs: {}, tried: new Set(), sin: [], pend: null, msg: null, conf: null, ocupado: false, cargando: false, cargada: false };
+  const V = { cola: [], cur: null, fase: 'armar', imgs: {}, tried: new Set(), sin: [], pend: null, msg: null, conf: null, ocupado: false, cargando: false, cargada: false, apl: { proximo: { texto: 'mañana' }, lista: [] } };
   const I = { filtro: 'todos', q: '', total: 0, filas: [], ficha: null, msg: null };
   const ld = () => { try { return JSON.parse(localStorage.getItem('hs-bodega-ses') || 'null'); } catch (e) { return null; } };
   const sv = (s) => { try { s ? localStorage.setItem('hs-bodega-ses', JSON.stringify(s)) : localStorage.removeItem('hs-bodega-ses'); } catch (e) {} };
@@ -400,7 +400,7 @@ header button{background:transparent;border:1px solid #666;color:#fff;border-rad
       try {
         const C = await rpc('bodega_cola'); const arr = Array.isArray(C) ? C : [];
         const k0 = V.cur ? vk(V.cur) : null; V.cola = arr; V.cur = arr.find((x) => vk(x) === k0) || arr[0] || null; if (!arr.find((x) => vk(x) === k0)) V.fase = 'armar';
-        V.sin = await rpc('bodega_sin_enlazar'); V.cargada = true;
+        V.sin = await rpc('bodega_sin_enlazar'); V.apl = await rpc('bodega_aplazadas'); V.cargada = true;
       } catch (e) { V.cargando = false; el.replaceChildren(mk('div', '⛔ No pude cargar las ventas: ' + e.message, 'msg no')); el.firstChild.style.display = 'block'; return; }
       V.cargando = false;
     }
@@ -425,6 +425,9 @@ header button{background:transparent;border:1px solid #666;color:#fff;border-rad
   function pintarVentas(sinFoco) {
     const el = $('#vventas'), s = V.cur, cola = V.cola;
     const top = mk('div', null, 'row'); top.append(bt('↻ Actualizar ventas', 'sm', () => { V.pend = null; V.msg = null; ventas(true); }), mk('span', cola.length + ' ventas por armar', 'note'));
+    const txt = (V.apl && V.apl.proximo && V.apl.proximo.texto) || 'mañana';
+    const aplazar = async (lst) => { if (V.ocupado) return; V.ocupado = true; try { for (const x of lst) await rpc('bodega_aplazar', { p_canal: x.canal, p_ref: x.ref }); V.msg = { t: '📅 ' + lst.length + ' venta(s) quedan para ' + txt + '. Vuelven solas a la lista ese día.', k: 'ok' }; V.pend = null; V.fase = 'armar'; V.cargada = false; } catch (e) { V.msg = { t: '⛔ ' + e.message, k: 'no' }; } V.ocupado = false; ventas(true); };
+    if (cola.length) { const bt2 = bt('📅 Todas para ' + txt + ' (' + cola.length + ')', 'sm'); let ok = false; bt2.addEventListener('click', () => { if (!ok) { ok = true; bt2.textContent = '¿Seguro? Se van ' + cola.length + ' ventas para ' + txt; setTimeout(() => { if (bt2.isConnected) { ok = false; bt2.textContent = '📅 Todas para ' + txt + ' (' + cola.length + ')'; } }, 4000); return; } aplazar(cola.slice()); }); top.append(bt2); }
     const card = mk('div', null, 'vt'); let foco = null;
     if (!s) card.append(mk('div', 'No hay ventas por armar ✓', 'nom'));
     else {
@@ -436,7 +439,7 @@ header button{background:transparent;border:1px solid #666;color:#fff;border-rad
       const esp = s.esperado || []; if (esp.length) card.append(mk('div', 'Guía según catálogo: ' + esp.map((e) => e.sku + ' ×' + e.vendidas).join(' · ') + '. Es solo una guía.', 'note'));
       const ll = s.llevadas || []; card.append(mk('b', 'Piezas pinchadas para esta venta (' + ll.length + ')'));
       ll.forEach((l) => {
-        const r = mk('div', null, 'llev'); r.append(mk('span', '✓ ' + l.sku + ' · ' + String(l.nombre || '').slice(0, 50) + ' × ' + l.cantidad));
+        const r = mk('div', null, 'llev'); r.append(mk('span', '✓ ' + l.sku + ' · ' + String(l.nombre || '').slice(0, 50) + ' × ' + l.cantidad + (l.usuario ? ' · ' + String(l.usuario).split(' ')[0] : '')));
         const b = bt('Deshacer', 'sm', async () => { if (V.ocupado) return; V.ocupado = true; b.disabled = true; try { await rpc('bodega_despinchar', { p_link_id: +l.link_id }); s.llevadas = s.llevadas.filter((x) => x !== l); V.msg = { t: '↩️ Deshecho: ' + l.cantidad + ' × ' + l.sku + ' vuelve al stock.', k: 'am' }; } catch (e) { V.msg = { t: '⛔ ' + e.message, k: 'no' }; } V.ocupado = false; pintarVentas(); }); r.append(b); card.append(r);
       });
       if (V.fase === 'armar') {
@@ -494,9 +497,12 @@ header button{background:transparent;border:1px solid #666;color:#fff;border-rad
         card.append(lab, botonCam(lab, () => { const v = lab.value.trim(); if (v) cerrar(v, false); }), bt('← Volver a las piezas', 'sm', () => { V.fase = 'armar'; V.msg = null; pintarVentas(); }), bt('📦 Cerrar SIN etiqueta (aún no la tengo)', 'sm', () => cerrar('(sin etiqueta)', true))); foco = lab;
       }
     }
+    if (s) { const lote = [s].concat(hermanas(s)); const b = bt('📅 Dejar esta venta para ' + txt + (lote.length > 1 ? ' (con su paquete)' : ''), 'sm'); b.style.marginTop = '10px'; b.addEventListener('click', () => aplazar(lote)); card.append(b); }
     const m = mk('div', V.msg ? V.msg.t : '', 'msg ' + (V.msg ? V.msg.k : '')); if (V.msg) m.style.display = 'block';
     const q = mk('div', null, 'chips'); cola.slice(0, 14).forEach((x) => { const b = bt((hermanas(x).length ? '📦' : '') + ico(x.canal) + ' ' + x.ref + ' · ' + String(x.cliente || '').slice(0, 12), '', () => { V.cur = x; V.fase = 'armar'; V.msg = null; V.pend = null; pintarVentas(); imgsVentas(); }); b.setAttribute('aria-pressed', String(x === V.cur)); q.append(b); });
-    el.replaceChildren(top, m, card, mk('h2', 'Siguientes ventas (de la más antigua)'), q);
+    const ap = (V.apl && V.apl.lista) || []; const apc = mk('div');
+    if (ap.length) { apc.append(mk('h2', 'Aplazadas (' + ap.length + ')')); ap.forEach((x) => { const r = mk('div', null, 'llev'); r.style.background = '#fff'; r.style.border = '1px solid #e2ddd6'; r.append(mk('span', ico(x.canal) + ' ' + x.ref + ' · vuelve el ' + String(x.hasta).split('-').reverse().slice(0, 2).join('/')), bt('Traer de vuelta', 'sm', async () => { if (V.ocupado) return; V.ocupado = true; try { await rpc('bodega_desaplazar', { p_canal: x.canal, p_ref: x.ref }); V.msg = { t: '✓ ' + x.ref + ' vuelve a la lista de hoy.', k: 'ok' }; V.cargada = false; } catch (e) { V.msg = { t: '⛔ ' + e.message, k: 'no' }; } V.ocupado = false; ventas(true); })); apc.append(r); }); }
+    el.replaceChildren(top, m, card, mk('h2', 'Siguientes ventas (de la más antigua)'), q, apc);
     if (!sinFoco) setTimeout(() => { if (foco && foco.isConnected) { foco.focus(); try { foco.select(); } catch (e) {} } }, 30);
   }
 
@@ -506,8 +512,8 @@ header button{background:transparent;border:1px solid #666;color:#fff;border-rad
   async function admin() {
     const el = $('#vadmin'); if (!S.admin) return;
     el.replaceChildren(mk('div', 'Cargando…', 'card'));
-    let co, us, cf;
-    try { [co, us, cf] = await Promise.all([rpc('bodega_admin_conteos'), rpc('bodega_admin_usuarios'), rpc('bodega_admin_config')]); }
+    let co, us, cf, pz;
+    try { [co, us, cf, pz] = await Promise.all([rpc('bodega_admin_conteos'), rpc('bodega_admin_usuarios'), rpc('bodega_admin_config'), rpc('bodega_admin_pinchazos')]); }
     catch (e) { const m = mk('div', '⛔ ' + e.message, 'msg no'); m.style.display = 'block'; return el.replaceChildren(m); }
     const out = [];
     const nota = (c) => { if (A.msg) { const m = mk('div', A.msg.t, 'msg ' + A.msg.k); m.style.display = 'block'; c.append(m); } };
@@ -548,7 +554,10 @@ header button{background:transparent;border:1px solid #666;color:#fff;border-rad
       const b = bt('Guardar', 'sm pr'); b.addEventListener('click', async () => { b.disabled = true; try { await rpc('bodega_admin_config_set', { p_clave: k, p_valor: i.value.trim() }); A.msg = { t: '✓ Regla guardada.', k: 'ok' }; } catch (e) { A.msg = { t: '⛔ ' + e.message, k: 'no' }; } admin(); });
       r.append(l, i, b); c4.append(r);
     });
-    A.msg = null; el.replaceChildren(c1, c2, c3, c4);
+    const c5 = mk('div', null, 'card'); c5.append(mk('h2', 'Últimos pinchazos de ventas'));
+    if (!pz.length) c5.append(mk('div', 'Aún no hay pinchazos hechos desde Modo bodega.', 'note'));
+    pz.forEach((x) => { const f = mk('div', null, 'fila'); f.append(mk('b', fh(x.fecha) + ' · ' + x.usuario + (x.deshecho ? ' · DESHECHO' : '')), mk('div', (+x.cantidad) + ' × ' + x.sku + ' → ' + x.canal + ' ' + x.ref)); c5.append(f); });
+    A.msg = null; el.replaceChildren(c1, c2, c5, c3, c4);
   }
 
   S.ses = ld(); if (S.ses) abrir().catch(() => salir());
