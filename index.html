@@ -110,6 +110,7 @@ header button{background:transparent;border:1px solid #666;color:#fff;border-rad
   <div id="vventas" hidden></div>
   <div id="vinv" hidden></div>
   <div id="vconteo" hidden></div>
+  <div id="vrepo" hidden></div>
   <div id="vadmin" hidden></div>
   <div class="card log" id="logc" hidden><h2>Esta sesión</h2><div id="log"></div></div>
   <p class="note" id="pie"></p>
@@ -123,7 +124,7 @@ header button{background:transparent;border:1px solid #666;color:#fff;border-rad
   const $ = (s) => document.querySelector(s);
   const mk = (t, x, c) => { const e = document.createElement(t); if (x != null) e.textContent = x; if (c) e.className = c; return e; };
   const bt = (t, c, f) => { const b = mk('button', t, c); b.type = 'button'; if (f) b.addEventListener('click', f); return b; };
-  const TABS = [['ventas', '🛒 Ventas'], ['inv', '📦 Inventario'], ['conteo', '📋 Conteo'], ['entrada', '⬇️ Entrada'], ['salida', '⬆️ Salida']];
+  const TABS = [['ventas', '🛒 Ventas'], ['inv', '📦 Inventario'], ['conteo', '📋 Conteo'], ['repo', '🔁 Repo'], ['entrada', '⬇️ Entrada'], ['salida', '⬆️ Salida']];
   const MOT = { entrada: [['INGRESO', '📥 Ingreso (compra)'], ['DEVOLUCION', '↩️ Devolución']], salida: [['PRESENCIAL', '🏪 Presencial'], ['WSP', '🟢 WhatsApp'], ['TRASPASO', '🔁 Traspaso']] };
   const S = { admin: false, pw0: '', modo: 'ventas', sel: null, mot: null, ocupado: false, log: [], ses: null, nombre: '', edit: false };
   const V = { cola: [], cur: null, fase: 'armar', imgs: {}, tried: new Set(), sin: [], pend: null, msg: null, conf: null, ocupado: false, cargando: false, cargada: false, apl: { proximo: { texto: 'mañana' }, lista: [] } };
@@ -205,6 +206,7 @@ header button{background:transparent;border:1px solid #666;color:#fff;border-rad
   const PIE = {
     ventas: 'Ventas de Mercado Libre y Shopify por armar: ves la foto y lo que pidió el cliente, pinchas cada pieza que lleva y al final la etiqueta. Es lo mismo que ARMADO en la Central.',
     inv: 'Revisa tu inventario: busca por código, nombre o ubicación, o filtra por stock bajo, en cero, sin ubicación, etc.',
+    repo: 'Repo: pasa unidades de la reserva (ej. B2-C4) al picking (ej. B1-C-E12F5). El stock total no cambia, solo dónde está. Mira abajo qué productos tienen el picking bajo.',
     conteo: 'Conteo por sector: elige dónde estás (ej. B2-C3), escanea o escribe cada producto y pon cuántos CONTASTE. No se cambia ningún stock: Diego revisa y aprueba en la Central. Si no escanea, escribe el código.',
     contar: 'Cuenta lo que hay en el estante sin mirar el sistema. Si la diferencia es chica, el stock se ajusta solo y queda para revisión. Si es grande, queda pendiente hasta que lo apruebe Diego.',
     entrada: 'Entrada de mercadería: ingreso por compra o devolución de cliente.',
@@ -215,14 +217,15 @@ header button{background:transparent;border:1px solid #666;color:#fff;border-rad
     S.modo = k; S.sel = null; S.mot = null; stopCam(); $('#cod').value = ''; $('#qty').value = ''; $('#sug').replaceChildren(); $('#prod').replaceChildren(); $('#cantbox').hidden = true; decir('');
     tabs.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.k === k)));
     const clasico = ['contar', 'entrada', 'salida'].includes(k);
-    $('#fl').hidden = !clasico; $('#vventas').hidden = k !== 'ventas'; $('#vinv').hidden = k !== 'inv'; $('#vadmin').hidden = k !== 'admin'; $('#vconteo').hidden = k !== 'conteo';
+    $('#fl').hidden = !clasico; $('#vventas').hidden = k !== 'ventas'; $('#vinv').hidden = k !== 'inv'; $('#vadmin').hidden = k !== 'admin'; $('#vconteo').hidden = k !== 'conteo'; $('#vrepo').hidden = k !== 'repo';
     $('#pie').textContent = PIE[k];
-    $('#logc').style.display = (k === 'inv' || k === 'admin' || k === 'conteo') ? 'none' : '';
+    $('#logc').style.display = (k === 'inv' || k === 'admin' || k === 'conteo' || k === 'repo') ? 'none' : '';
     if (clasico) $('#cod').focus();
     if (k === 'ventas') ventas(true);
     if (k === 'inv') inventario(true);
     if (k === 'admin') admin();
     if (k === 'conteo') conteo();
+    if (k === 'repo') repo();
   }
 
   // ---------- Contar / Entrada / Salida ----------
@@ -414,6 +417,56 @@ header button{background:transparent;border:1px solid #666;color:#fff;border-rad
 
     card.append(mk('h2', '📋 Conteo'), prog, mk('label', '1. ¿Dónde estás contando?'), ub, dl, mk('label', '2. Producto'), cod, botonCam(cod, () => { st.via = 'escaneo'; buscarC(); }), sug, prod, msg, nsBtn, nsBox);
     el.replaceChildren(card, lineas); refrescar(); setTimeout(() => (ub.value ? cod : ub).focus(), 50);
+  }
+
+  // ---------- Repo: pasar unidades de la reserva (B2, cajas) al picking (B1-C-E..) sin cambiar el stock total ----------
+  function repo() {
+    const el = $('#vrepo'); el.replaceChildren();
+    const card = mk('div', null, 'card'); const cod = mk('input', null, 'big'); cod.placeholder = 'Escanea o escribe el código'; cod.autocomplete = 'off'; cod.autocapitalize = 'characters';
+    const msg = mk('div', '', 'msg'); msg.style.display = 'none';
+    const dec = (t, k) => { msg.className = 'msg ' + (k || ''); msg.textContent = t || ''; msg.style.display = t ? '' : 'none'; };
+    const area = mk('div'); const sug = mk('div', null, 'card'); const his = mk('div', null, 'card');
+    card.append(mk('h2', '🔁 Repo'), mk('div', 'Mueve unidades de la reserva (ej. B2-C4) a la ubicación de picking (ej. B1-C-E12F5). El stock total NO cambia.', 'note'), mk('label', 'Producto'), cod, botonCam(cod, () => ficha(cod.value.trim())), msg, area);
+    async function ficha(codigo) {
+      if (!codigo) return; dec('Buscando…', 'am'); area.replaceChildren();
+      try { const f = await rpc('bodega_repo_ficha', { p_codigo: codigo }); if (!f.ok) { dec('⛔ ' + f.motivo, 'no'); sonar(false); return; } dec(''); pintar(f); }
+      catch (e) { dec('⛔ ' + e.message, 'no'); sonar(false); }
+    }
+    function pintar(f, exito) {
+      area.replaceChildren(); const b = mk('div'); b.style.marginTop = '10px';
+      b.append(mk('div', f.sku + ' · ' + f.nombre, 'nom'));
+      const pk = mk('div', null, 'stk'); pk.append(document.createTextNode('Picking: '), mk('b', f.picking || 'sin ubicación'), document.createTextNode(' · hay ' + (+f.en_picking) + ' u. ahí · reserva ' + (+f.en_reserva) + ' u. · total ' + (+f.stock))); b.append(pk);
+      if (+f.en_picking < 0) b.append(mk('div', '⚠️ En el picking figuran ' + (+f.en_picking) + ' u.: se vendió más de lo que había en picking. Haz una repo para cuadrar.', 'msg am'));
+      if (exito) b.append(mk('div', exito, 'msg ok'));
+      if (!f.reservas.length) { b.append(mk('div', 'No hay reserva registrada de este producto. Las reservas se registran cuando Diego aprueba el conteo.', 'note')); area.append(b); return; }
+      b.append(mk('label', '1. ¿De dónde sacas?'));
+      let desde = null; const bs = mk('div', null, 'chips'); const q = mk('input', null, 'big'); q.inputMode = 'numeric'; q.placeholder = 'Cantidad que mueves'; const hacia = mk('input', null, 'big'); hacia.value = f.picking || ''; hacia.placeholder = 'Ej: B1-C-E12F5'; hacia.autocapitalize = 'characters';
+      f.reservas.forEach((r) => { const x = mk('button', r.ubicacion + ' · ' + (+r.cantidad) + ' u.', 'mot'); x.type = 'button'; x.setAttribute('aria-pressed', 'false'); x.addEventListener('click', () => { desde = r; bs.querySelectorAll('button').forEach((y) => y.setAttribute('aria-pressed', String(y === x))); q.value = +r.cantidad; q.focus(); q.select(); }); bs.append(x); if (f.reservas.length === 1) setTimeout(() => x.click(), 0); });
+      const ok = bt('Mover', 'go', async () => {
+        if (!desde) { dec('Elige de dónde sacas.', 'no'); sonar(false); return; }
+        const n = Math.round(+String(q.value).replace(',', '.')); if (!(n > 0)) { dec('Escribe cuántas unidades mueves.', 'no'); sonar(false); return q.focus(); }
+        if (!hacia.value.trim()) { dec('Escribe a qué ubicación de picking las dejas.', 'no'); sonar(false); return hacia.focus(); }
+        ok.disabled = true; dec('Guardando…', 'am');
+        try { const r = await rpc('bodega_repo_mover', { p_sku: f.sku, p_desde: desde.ubicacion, p_cantidad: n, p_hacia: hacia.value.trim(), p_nota: null }); dec(''); sonar(true); pintar(r, '✓ Moviste ' + n + ' u. de ' + desde.ubicacion + ' a ' + r.picking + '. Stock total sin cambios (' + (+r.stock) + ').'); cod.value = ''; cargarLista(); }
+        catch (e) { ok.disabled = false; dec('⛔ ' + e.message + ' — no se movió nada.', 'no'); sonar(false); }
+      });
+      b.append(bs, mk('label', '2. Cuántas'), q, mk('label', '3. A qué ubicación de picking (si cambia, la anterior queda como reserva)'), hacia, ok); area.append(b);
+    }
+    cod.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); ficha(cod.value.trim()); } });
+    async function cargarLista() {
+      sug.replaceChildren(mk('h2', 'Para reponer ahora')); his.replaceChildren(mk('h2', 'Últimas repos'));
+      try {
+        const S2 = await rpc('bodega_repo_sugeridos', {});
+        if (!S2.length) sug.append(mk('div', 'No hay productos con el picking bajo y reserva disponible.', 'note'));
+        S2.forEach((x) => { const b = mk('button', x.sku + ' · ' + x.nombre, 'sug'); b.type = 'button'; b.append(mk('small', 'Picking ' + (x.picking || '—') + ': ' + (+x.en_picking) + ' u. · reserva ' + x.reservas + ' · sugerido ' + x.sugerido)); b.addEventListener('click', () => { cod.value = x.sku; ficha(x.sku); window.scrollTo(0, 0); }); sug.append(b); });
+      } catch (e) { sug.append(mk('div', '⛔ ' + e.message, 'msg no')); }
+      try {
+        const H = await rpc('bodega_repo_historial', {});
+        if (!H.length) his.append(mk('div', 'Todavía no hay repos.', 'note'));
+        H.forEach((x) => { const r = mk('div'); r.style.cssText = 'border-top:1px solid #e5e7eb;padding:6px 0'; r.append(mk('div', x.sku + ' · ' + x.nombre, 'nom'), mk('div', x.cantidad + ' u. · ' + x.desde + ' → ' + x.hacia + ' · ' + x.usuario + ' · ' + fh(x.fecha), 'note')); his.append(r); });
+      } catch (e) { his.append(mk('div', '⛔ ' + e.message, 'msg no')); }
+    }
+    el.append(card, sug, his); cargarLista(); setTimeout(() => cod.focus(), 50);
   }
 
   // ---------- Inventario ----------
