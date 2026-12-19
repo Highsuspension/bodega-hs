@@ -109,6 +109,7 @@ header button{background:transparent;border:1px solid #666;color:#fff;border-rad
   </div>
   <div id="vventas" hidden></div>
   <div id="vinv" hidden></div>
+  <div id="vconteo" hidden></div>
   <div id="vadmin" hidden></div>
   <div class="card log" id="logc" hidden><h2>Esta sesión</h2><div id="log"></div></div>
   <p class="note" id="pie"></p>
@@ -122,7 +123,7 @@ header button{background:transparent;border:1px solid #666;color:#fff;border-rad
   const $ = (s) => document.querySelector(s);
   const mk = (t, x, c) => { const e = document.createElement(t); if (x != null) e.textContent = x; if (c) e.className = c; return e; };
   const bt = (t, c, f) => { const b = mk('button', t, c); b.type = 'button'; if (f) b.addEventListener('click', f); return b; };
-  const TABS = [['ventas', '🛒 Ventas'], ['inv', '📦 Inventario'], ['contar', '📋 Contar'], ['entrada', '⬇️ Entrada'], ['salida', '⬆️ Salida']];
+  const TABS = [['ventas', '🛒 Ventas'], ['inv', '📦 Inventario'], ['conteo', '📋 Conteo'], ['entrada', '⬇️ Entrada'], ['salida', '⬆️ Salida']];
   const MOT = { entrada: [['INGRESO', '📥 Ingreso (compra)'], ['DEVOLUCION', '↩️ Devolución']], salida: [['PRESENCIAL', '🏪 Presencial'], ['WSP', '🟢 WhatsApp'], ['TRASPASO', '🔁 Traspaso']] };
   const S = { admin: false, pw0: '', modo: 'ventas', sel: null, mot: null, ocupado: false, log: [], ses: null, nombre: '', edit: false };
   const V = { cola: [], cur: null, fase: 'armar', imgs: {}, tried: new Set(), sin: [], pend: null, msg: null, conf: null, ocupado: false, cargando: false, cargada: false, apl: { proximo: { texto: 'mañana' }, lista: [] } };
@@ -204,6 +205,7 @@ header button{background:transparent;border:1px solid #666;color:#fff;border-rad
   const PIE = {
     ventas: 'Ventas de Mercado Libre y Shopify por armar: ves la foto y lo que pidió el cliente, pinchas cada pieza que lleva y al final la etiqueta. Es lo mismo que ARMADO en la Central.',
     inv: 'Revisa tu inventario: busca por código, nombre o ubicación, o filtra por stock bajo, en cero, sin ubicación, etc.',
+    conteo: 'Conteo por sector: elige dónde estás (ej. B2-C3), escanea o escribe cada producto y pon cuántos CONTASTE. No se cambia ningún stock: Diego revisa y aprueba en la Central. Si no escanea, escribe el código.',
     contar: 'Cuenta lo que hay en el estante sin mirar el sistema. Si la diferencia es chica, el stock se ajusta solo y queda para revisión. Si es grande, queda pendiente hasta que lo apruebe Diego.',
     entrada: 'Entrada de mercadería: ingreso por compra o devolución de cliente.',
     admin: 'Administración: aprobar conteos, usuarios y reglas del conteo. Solo lo ves tú.',
@@ -213,13 +215,14 @@ header button{background:transparent;border:1px solid #666;color:#fff;border-rad
     S.modo = k; S.sel = null; S.mot = null; stopCam(); $('#cod').value = ''; $('#qty').value = ''; $('#sug').replaceChildren(); $('#prod').replaceChildren(); $('#cantbox').hidden = true; decir('');
     tabs.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.k === k)));
     const clasico = ['contar', 'entrada', 'salida'].includes(k);
-    $('#fl').hidden = !clasico; $('#vventas').hidden = k !== 'ventas'; $('#vinv').hidden = k !== 'inv'; $('#vadmin').hidden = k !== 'admin';
+    $('#fl').hidden = !clasico; $('#vventas').hidden = k !== 'ventas'; $('#vinv').hidden = k !== 'inv'; $('#vadmin').hidden = k !== 'admin'; $('#vconteo').hidden = k !== 'conteo';
     $('#pie').textContent = PIE[k];
-    $('#logc').style.display = (k === 'inv' || k === 'admin') ? 'none' : '';
+    $('#logc').style.display = (k === 'inv' || k === 'admin' || k === 'conteo') ? 'none' : '';
     if (clasico) $('#cod').focus();
     if (k === 'ventas') ventas(true);
     if (k === 'inv') inventario(true);
     if (k === 'admin') admin();
+    if (k === 'conteo') conteo();
   }
 
   // ---------- Contar / Entrada / Salida ----------
@@ -311,6 +314,107 @@ header button{background:transparent;border:1px solid #666;color:#fff;border-rad
   }
   $('#ok').addEventListener('click', guardar);
   $('#qty').addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); guardar(); } });
+
+  // ---------- Conteo por sector (nuevo): no toca el stock; Diego lo revisa y aprueba en la Central ----------
+  const UBS = ['B2-C1', 'B2-C2', 'B2-C3', 'B2-C4', 'B2-C5', 'B2-C6', 'B2-C7', 'B1-A', 'B1-B-C1', 'B1-B-C2', 'B1-B-C3', 'B1-B-C4', 'B1-CC-C1', 'B1-CC-C2', 'B1-CC-C3', 'B1-CC-C4', 'B1-CC-C5', 'B1-CC-C6', 'B1-CC-C7', 'B1-CC-FOTOS', 'B1-COC', 'B1-Corr', 'B1-C-E'];
+  const ubNorm = (s) => String(s || '').toUpperCase().replace(/\s+/g, '');
+  function conteo() {
+    const el = $('#vconteo'); el.replaceChildren(mk('div', 'Cargando…', 'note'));
+    rpc('bodega_conteo_estado', {}).then((est) => {
+      if (!est || !est.abierto) { const c = mk('div', null, 'card'); c.append(mk('h2', '📋 Conteo'), mk('div', 'No hay un conteo abierto ahora. Avísale a Diego.', 'note')); el.replaceChildren(c); return; }
+      armarConteo(el, est);
+    }).catch((e) => { const c = mk('div', null, 'card'); c.append(mk('div', '⛔ ' + e.message, 'msg no')); el.replaceChildren(c); });
+  }
+  function armarConteo(el, est) {
+    const st = { p: null, ya: null };
+    const card = mk('div', null, 'card');
+    const prog = mk('div', null, 'note');
+    const setProg = (e) => { prog.textContent = e.campana + ' · tú llevas ' + e.mis_lineas + ' líneas · entre todos: ' + e.skus_contados + ' productos contados de ' + e.skus_con_stock + ' con stock'; };
+    setProg(est);
+    const ub = mk('input', null, 'big'); ub.setAttribute('list', 'ubs'); ub.placeholder = 'Ej: B2-C3  ·  B1-C-E22F5'; ub.autocomplete = 'off'; ub.autocapitalize = 'characters';
+    try { ub.value = ubNorm(localStorage.getItem('hs-conteo-ub') || ''); } catch (e) {}
+    const dl = mk('datalist'); dl.id = 'ubs'; UBS.forEach((u) => dl.append(new Option(u)));
+    const cod = mk('input', null, 'big'); cod.placeholder = 'Escanea o escribe el código'; cod.autocomplete = 'off'; cod.autocapitalize = 'characters'; cod.setAttribute('inputmode', 'text');
+    const msg = mk('div', '', 'msg'); msg.style.display = 'none';
+    const dec = (t, k) => { msg.className = 'msg ' + (k || ''); msg.textContent = t || ''; msg.style.display = t ? '' : 'none'; };
+    const sug = mk('div'); const prod = mk('div');
+    const lineas = mk('div', null, 'card');
+    const ubOk = () => { const u = ubNorm(ub.value); if (!u) { dec('Primero escribe en qué ubicación estás contando (ej: B2-C3).', 'no'); sonar(false); ub.focus(); return null; } try { localStorage.setItem('hs-conteo-ub', u); } catch (e) {} return u; };
+
+    async function refrescar() {
+      try { setProg(await rpc('bodega_conteo_estado', {})); } catch (e) {}
+      const u = ubNorm(ub.value); lineas.replaceChildren(mk('h2', 'Lo contado' + (u ? ' en ' + u : '')));
+      try {
+        const L = await rpc('bodega_conteo_lineas', { p_ubicacion: u || null, p_limite: 60 });
+        if (!L.length) { lineas.append(mk('div', 'Todavía no hay nada contado aquí.', 'note')); return; }
+        L.forEach((l) => {
+          const row = mk('div'); row.style.cssText = 'border-top:1px solid #e5e7eb;padding:8px 0';
+          row.append(mk('div', (l.no_sistema ? '❓ ' : '') + (l.sku ? l.sku + ' · ' : '') + l.nombre, 'nom'));
+          row.append(mk('div', l.cantidad + ' u. · ' + l.ubicacion + ' · ' + l.contador + ' · ' + fh(l.fecha) + (l.nota ? ' · ' + l.nota : ''), 'note'));
+          const acc = mk('div'); acc.style.cssText = 'display:flex;gap:8px;margin-top:6px;flex-wrap:wrap';
+          const q = mk('input'); q.type = 'number'; q.inputMode = 'numeric'; q.min = '0'; q.value = l.cantidad; q.style.cssText = 'width:90px;min-height:44px;font-size:18px';
+          const bc = bt('Corregir', 'mot', async () => { try { await rpc('bodega_conteo_corregir', { p_id: l.id, p_cantidad: +q.value }); sonar(true); refrescar(); } catch (e) { dec('⛔ ' + e.message, 'no'); } });
+          let paso = 0; const bb = bt('Borrar', 'mot', async () => { if (!paso) { paso = 1; bb.textContent = '¿Seguro? Toca otra vez'; setTimeout(() => { paso = 0; bb.textContent = 'Borrar'; }, 5000); return; } try { await rpc('bodega_conteo_anular', { p_id: l.id }); sonar(true); refrescar(); } catch (e) { dec('⛔ ' + e.message, 'no'); } });
+          acc.append(q, bc, bb); row.append(acc); lineas.append(row);
+        });
+      } catch (e) { lineas.append(mk('div', '⛔ ' + e.message, 'msg no')); }
+    }
+    function mostrarP(p) {
+      st.p = p; st.ya = null; sug.replaceChildren(); prod.replaceChildren();
+      const b = mk('div'); b.style.marginTop = '10px';
+      b.append(mk('div', p.sku + ' · ' + p.nombre, 'nom'), mk('span', p.ubicacion ? 'Ubicación en el sistema: ' + p.ubicacion : 'Sin ubicación en el sistema', 'ub'));
+      const q = mk('input', null, 'big'); q.inputMode = 'numeric'; q.placeholder = 'Cantidad que CONTASTE'; q.autocomplete = 'off';
+      const ok = bt('Guardar conteo', 'go', () => guardarC(q, null));
+      q.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); guardarC(q, null); } });
+      b.append(mk('label', 'Cantidad que CONTASTE aquí (no mires el sistema)'), q, ok); prod.append(b); q.focus();
+    }
+    async function guardarC(q, modo) {
+      const u = ubOk(); if (!u || !st.p) return;
+      const raw = String(q.value).trim().replace(',', '.'); const n = Math.round(+raw);
+      if (raw === '' || !(n >= 0)) { dec('Escribe una cantidad válida (0 si no hay).', 'no'); sonar(false); return q.focus(); }
+      dec('Guardando…', 'am');
+      try {
+        const r = await rpc('bodega_conteo_agregar', { p_codigo: st.p.sku, p_cantidad: n, p_ubicacion: u, p_modo: modo, p_nota: null, p_via: st.via || 'escrito' });
+        if (r.ya) {
+          prod.replaceChildren(); const w = mk('div'); w.style.marginTop = '10px';
+          w.append(mk('div', '⚠️ ' + r.sku + ' ya lo contó ' + r.contador_antes + ' aquí: ' + r.cantidad_antes + ' unidades.', 'msg am'));
+          const f = mk('div'); f.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap;margin-top:8px';
+          f.append(bt('➕ Sumar ' + n + ' (hay más, otra caja)', 'go', () => { q.value = n; guardarC(q, 'sumar'); }), bt('🔁 Reemplazar por ' + n, 'mot', () => { q.value = n; guardarC(q, 'reemplazar'); }), bt('Cancelar', 'mot', () => { prod.replaceChildren(); dec(''); cod.focus(); }));
+          w.append(f); prod.append(w); dec(''); sonar(false); return;
+        }
+        if (!r.ok) { dec('⛔ ' + (r.motivo || 'No se guardó'), 'no'); sonar(false); return; }
+        dec('✓ ' + r.sku + ' · ' + r.ubicacion + ': guardado' + (r.total_contado != null ? ' · total contado de este producto: ' + r.total_contado : ''), 'ok'); sonar(true);
+        st.p = null; st.via = null; prod.replaceChildren(); cod.value = ''; cod.focus(); refrescar();
+      } catch (e) { dec('⛔ ' + e.message + ' — no se guardó.', 'no'); sonar(false); }
+    }
+    async function buscarC() {
+      const v = cod.value.trim(); if (!v) return; if (!ubOk()) return;
+      dec('Buscando…', 'am');
+      try {
+        const lst = await rpc('bodega_buscar', { p_q: v }); sug.replaceChildren(); prod.replaceChildren(); st.p = null;
+        if (!lst.length) { dec('No encontré «' + v + '». Si de verdad existe y no figura, usa "❓ No está en el sistema".', 'no'); sonar(false); return; }
+        if (lst.length === 1 && lst[0].exacto) { dec(''); return mostrarP(lst[0]); }
+        dec(lst.length + ' resultado(s). Toca el correcto:', 'am');
+        lst.forEach((p) => { const b = mk('button', p.sku + ' · ' + p.nombre, 'sug'); b.type = 'button'; b.append(mk('small', p.ubicacion ? 'Ubicación ' + p.ubicacion : 'Sin ubicación')); b.addEventListener('click', () => { dec(''); mostrarP(p); }); sug.append(b); });
+      } catch (e) { dec('⛔ ' + e.message, 'no'); sonar(false); }
+    }
+    cod.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); st.via = 'escaneo'; buscarC(); } });
+    ub.addEventListener('change', () => { ub.value = ubNorm(ub.value); try { localStorage.setItem('hs-conteo-ub', ub.value); } catch (e) {} refrescar(); });
+
+    // No está en el sistema
+    const nsBox = mk('div'); nsBox.hidden = true; nsBox.style.cssText = 'margin-top:10px;padding:10px;border:2px dashed #F87931;border-radius:12px';
+    const nt = mk('input', null, 'big'); nt.placeholder = 'Qué es o qué código trae'; const nq = mk('input', null, 'big'); nq.inputMode = 'numeric'; nq.placeholder = 'Cantidad'; const nn = mk('input', null, 'big'); nn.placeholder = 'Nota (opcional)';
+    const nok = bt('Guardar "no está en el sistema"', 'go', async () => {
+      const u = ubOk(); if (!u) return; if (!nt.value.trim()) { dec('Escribe qué es o su código.', 'no'); return nt.focus(); }
+      const n = Math.round(+String(nq.value).replace(',', '.')); if (!(n >= 0) || nq.value.trim() === '') { dec('Escribe la cantidad.', 'no'); return nq.focus(); }
+      try { await rpc('bodega_conteo_no_sistema', { p_texto: nt.value.trim(), p_cantidad: n, p_ubicacion: u, p_nota: nn.value.trim() || null }); dec('✓ Anotado para que Diego lo revise.', 'ok'); sonar(true); nt.value = nq.value = nn.value = ''; nsBox.hidden = true; refrescar(); } catch (e) { dec('⛔ ' + e.message, 'no'); sonar(false); }
+    });
+    nsBox.append(mk('label', 'Producto que no está en el sistema'), nt, mk('label', 'Cantidad'), nq, mk('label', 'Nota'), nn, nok);
+    const nsBtn = bt('❓ No está en el sistema', 'mot', () => { nsBox.hidden = !nsBox.hidden; if (!nsBox.hidden) nt.focus(); });
+
+    card.append(mk('h2', '📋 Conteo'), prog, mk('label', '1. ¿Dónde estás contando?'), ub, dl, mk('label', '2. Producto'), cod, botonCam(cod, () => { st.via = 'escaneo'; buscarC(); }), sug, prod, msg, nsBtn, nsBox);
+    el.replaceChildren(card, lineas); refrescar(); setTimeout(() => (ub.value ? cod : ub).focus(), 50);
+  }
 
   // ---------- Inventario ----------
   const FILTROS = [['todos', 'Todos'], ['bajo', 'Stock bajo'], ['cero', 'En cero'], ['neg', 'Negativo'], ['sinubic', 'Sin ubicación'], ['sinnombre', 'Sin nombre']];
