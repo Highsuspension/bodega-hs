@@ -166,9 +166,9 @@ header button{background:transparent;border:1px solid #666;color:#fff;border-rad
     $('#entrar').disabled = false;
   }
   async function abrir() {
-    const yo = await rpc('bodega_yo'); S.nombre = yo.nombre; S.edit = !!yo.puede_editar; S.admin = yo.rol === 'admin';
+    const yo = await rpc('bodega_yo'); S.nombre = yo.nombre; S.edit = !!yo.puede_editar; S.admin = yo.rol === 'admin'; S.soloConteo = yo.rol === 'conteo';
     $('#yo').textContent = '👤 ' + S.nombre; $('#lg').hidden = true; $('#app').hidden = false; decir('', '', '#lmsg');
-    armarTabs(); ir('ventas');
+    armarTabs(); ir(S.soloConteo ? 'conteo' : 'ventas');
     if (yo.debe_cambiar_clave) claveModal(true);
   }
   $('#entrar').addEventListener('click', entrar);
@@ -200,7 +200,7 @@ header button{background:transparent;border:1px solid #666;color:#fff;border-rad
 
   const tabs = $('#tabs');
   function armarTabs() {
-    tabs.replaceChildren(); const lst = TABS.concat(S.admin ? [['admin', '⚙️ Admin']] : []); tabs.style.setProperty('--nt', lst.length);
+    tabs.replaceChildren(); const lst = S.soloConteo ? TABS.filter((t) => t[0] === 'conteo') : TABS.concat(S.admin ? [['admin', '⚙️ Admin']] : []); tabs.style.setProperty('--nt', lst.length);
     lst.forEach(([k, t]) => { const b = mk('button', t); b.type = 'button'; b.dataset.k = k; b.addEventListener('click', () => ir(k)); tabs.append(b); });
   }
   const PIE = {
@@ -701,8 +701,9 @@ header button{background:transparent;border:1px solid #666;color:#fff;border-rad
     const iu = mk('input'), inn = mk('input'), ip = mk('input'), ie = mk('input'); ie.type = 'checkbox'; iu.placeholder = 'Usuario (ej: pedro)'; inn.placeholder = 'Nombre completo'; ip.placeholder = 'Clave temporal (8+)'; ip.autocomplete = 'off';
     [iu, inn, ip].forEach((i) => { i.style.cssText = 'width:100%;padding:10px;font-size:16px;border:2px solid #e2ddd6;border-radius:10px;margin-top:6px'; iu.autocapitalize = 'none'; });
     const le = mk('label'); le.style.cssText = 'display:flex;gap:8px;align-items:center;font-weight:600;margin-top:8px'; le.append(ie, document.createTextNode('Puede editar el inventario'));
-    const bn = bt('Crear usuario', 'go'); bn.addEventListener('click', async () => { bn.disabled = true; try { await rpc('bodega_admin_crear_usuario', { p_usuario: iu.value, p_nombre: inn.value, p_clave: ip.value, p_puede_editar: ie.checked }); A.msg = { t: '✓ Usuario creado. Entra con usuario «' + iu.value.trim().toLowerCase() + '» y la clave temporal; la página le pedirá cambiarla.', k: 'ok' }; } catch (e) { A.msg = { t: '⛔ ' + e.message, k: 'no' }; } admin(); });
-    nu.append(iu, inn, ip, le, bn); c3.append(nu);
+    const ic2 = mk('input'); ic2.type = 'checkbox'; const lc = mk('label'); lc.style.cssText = 'display:flex;gap:8px;align-items:center;font-weight:600;margin-top:8px'; lc.append(ic2, document.createTextNode('Solo conteo (no ve nada más)'));
+    const bn = bt('Crear usuario', 'go'); bn.addEventListener('click', async () => { bn.disabled = true; try { await rpc('bodega_admin_crear_usuario', { p_usuario: iu.value, p_nombre: inn.value, p_clave: ip.value, p_puede_editar: ie.checked && !ic2.checked, p_rol: ic2.checked ? 'conteo' : 'bodega' }); A.msg = { t: '✓ Usuario creado. Entra con usuario «' + iu.value.trim().toLowerCase() + '» y la clave temporal; la página le pedirá cambiarla.', k: 'ok' }; } catch (e) { A.msg = { t: '⛔ ' + e.message, k: 'no' }; } admin(); });
+    nu.append(iu, inn, ip, le, lc, bn); c3.append(nu);
     // Parámetros
     const c4 = mk('div', null, 'card'); c4.append(mk('h2', 'Reglas del conteo automático'));
     c4.append(mk('div', 'Una diferencia se ajusta sola si es de hasta «siempre» unidades, o si no pasa del máximo de unidades Y del máximo de %. Lo demás queda pendiente para ti. Vale también para la Central.', 'note'));
