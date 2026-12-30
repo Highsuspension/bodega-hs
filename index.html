@@ -111,6 +111,7 @@ header button{background:transparent;border:1px solid #666;color:#fff;border-rad
   <div id="vinv" hidden></div>
   <div id="vconteo" hidden></div>
   <div id="vrepo" hidden></div>
+  <div id="varr" hidden></div>
   <div id="vadmin" hidden></div>
   <div class="card log" id="logc" hidden><h2>Esta sesión</h2><div id="log"></div></div>
   <p class="note" id="pie"></p>
@@ -124,7 +125,7 @@ header button{background:transparent;border:1px solid #666;color:#fff;border-rad
   const $ = (s) => document.querySelector(s);
   const mk = (t, x, c) => { const e = document.createElement(t); if (x != null) e.textContent = x; if (c) e.className = c; return e; };
   const bt = (t, c, f) => { const b = mk('button', t, c); b.type = 'button'; if (f) b.addEventListener('click', f); return b; };
-  const TABS = [['ventas', '🛒 Ventas'], ['inv', '📦 Inventario'], ['conteo', '📋 Conteo'], ['repo', '🔁 Repo'], ['entrada', '⬇️ Entrada'], ['salida', '⬆️ Salida']];
+  const TABS = [['ventas', '🛒 Ventas'], ['inv', '📦 Inventario'], ['arr', '🛠️ Arreglar'], ['conteo', '📋 Conteo'], ['repo', '🔁 Repo'], ['entrada', '⬇️ Entrada'], ['salida', '⬆️ Salida']];
   const MOT = { entrada: [['INGRESO', '📥 Ingreso (compra)'], ['DEVOLUCION', '↩️ Devolución']], salida: [['PRESENCIAL', '🏪 Presencial'], ['WSP', '🟢 WhatsApp'], ['TRASPASO', '🔁 Traspaso']] };
   const S = { admin: false, pw0: '', modo: 'ventas', sel: null, mot: null, ocupado: false, log: [], ses: null, nombre: '', edit: false };
   const V = { cola: [], cur: null, fase: 'armar', imgs: {}, tried: new Set(), sin: [], pend: null, msg: null, conf: null, ocupado: false, cargando: false, cargada: false, apl: { proximo: { texto: 'mañana' }, lista: [] } };
@@ -206,6 +207,7 @@ header button{background:transparent;border:1px solid #666;color:#fff;border-rad
   const PIE = {
     ventas: 'Ventas de Mercado Libre y Shopify por armar: ves la foto y lo que pidió el cliente, pinchas cada pieza que lleva y al final la etiqueta. Es lo mismo que ARMADO en la Central.',
     inv: 'Revisa tu inventario: busca por código, nombre o ubicación, o filtra por stock bajo, en cero, sin ubicación, etc.',
+    arr: 'Lo que hay que arreglar hoy: stock raro (se vendió más de lo que hay o quedó en 0) y productos en 0 que siguen publicados. Toca uno para abrirlo en Inventario y corregirlo.',
     repo: 'Repo: pasa unidades de la reserva (ej. B2-C4) al picking (ej. B1-C-E12F5). El stock total no cambia, solo dónde está. Mira abajo qué productos tienen el picking bajo.',
     conteo: 'Conteo por sector: elige dónde estás (ej. B2-C3), escanea o escribe cada producto y pon cuántos CONTASTE. No se cambia ningún stock: Diego revisa y aprueba en la Central. Si no escanea, escribe el código.',
     contar: 'Cuenta lo que hay en el estante sin mirar el sistema. Si la diferencia es chica, el stock se ajusta solo y queda para revisión. Si es grande, queda pendiente hasta que lo apruebe Diego.',
@@ -217,12 +219,13 @@ header button{background:transparent;border:1px solid #666;color:#fff;border-rad
     S.modo = k; S.sel = null; S.mot = null; stopCam(); $('#cod').value = ''; $('#qty').value = ''; $('#sug').replaceChildren(); $('#prod').replaceChildren(); $('#cantbox').hidden = true; decir('');
     tabs.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.k === k)));
     const clasico = ['contar', 'entrada', 'salida'].includes(k);
-    $('#fl').hidden = !clasico; $('#vventas').hidden = k !== 'ventas'; $('#vinv').hidden = k !== 'inv'; $('#vadmin').hidden = k !== 'admin'; $('#vconteo').hidden = k !== 'conteo'; $('#vrepo').hidden = k !== 'repo';
+    $('#fl').hidden = !clasico; $('#vventas').hidden = k !== 'ventas'; $('#vinv').hidden = k !== 'inv'; $('#vadmin').hidden = k !== 'admin'; $('#vconteo').hidden = k !== 'conteo'; $('#vrepo').hidden = k !== 'repo'; $('#varr').hidden = k !== 'arr';
     $('#pie').textContent = PIE[k];
-    $('#logc').style.display = (k === 'inv' || k === 'admin' || k === 'conteo' || k === 'repo') ? 'none' : '';
+    $('#logc').style.display = (k === 'inv' || k === 'arr' || k === 'admin' || k === 'conteo' || k === 'repo') ? 'none' : '';
     if (clasico) $('#cod').focus();
     if (k === 'ventas') ventas(true);
     if (k === 'inv') inventario(true);
+    if (k === 'arr') arreglar();
     if (k === 'admin') admin();
     if (k === 'conteo') conteo();
     if (k === 'repo') repo();
@@ -467,6 +470,21 @@ header button{background:transparent;border:1px solid #666;color:#fff;border-rad
       } catch (e) { his.append(mk('div', '⛔ ' + e.message, 'msg no')); }
     }
     el.append(card, sug, his); cargarLista(); setTimeout(() => cod.focus(), 50);
+  }
+
+  // ---------- Arreglar: stock raro + en 0 y publicado ----------
+  async function arreglar() {
+    const el = $('#varr'); el.replaceChildren(mk('div', 'Cargando…', 'note'));
+    let d; try { d = await rpc('bodega_arreglar', {}); } catch (e) { el.replaceChildren(mk('div', '⛔ ' + e.message, 'msg no')); return; }
+    const abrir = (sku) => { I.q = sku; I.filtro = 'todos'; ir('inv'); };
+    const fila = (a, b, c) => { const f = mk('div', null, 'fila'); f.style.cursor = 'pointer'; f.append(mk('b', a), mk('div', b), mk('div', c, 'note')); return f; };
+    const c1 = mk('div', null, 'card'); c1.append(mk('h2', '⚠️ Stock raro (' + d.raros.length + ')'), mk('div', 'Se vendió más de lo que hay en el sistema, o quedó en 0 después de una venta. Cuenta lo que hay en el estante y corrige.', 'note'));
+    if (!d.raros.length) c1.append(mk('div', 'Nada raro por ahora. 👍', 'note'));
+    d.raros.forEach((x) => { const f = fila(x.sku + ' · ' + (x.estado === 'Sobreventa' ? '🔴 vendidas de más' : '🟠 quedó en 0'), String(x.nombre || '').slice(0, 70), (x.ubicacion ? '📍 ' + x.ubicacion : 'Sin ubicación') + ' · sistema ' + (+x.stock_excel) + ' · vendidas después ' + (+x.vendidas) + ' · queda ' + (+x.disponible)); f.addEventListener('click', () => abrir(x.sku)); c1.append(f); });
+    const c2 = mk('div', null, 'card'); c2.append(mk('h2', '🚨 En 0 y publicados (' + d.cero_pub.length + ')'), mk('div', 'Sin stock pero con publicación activa: se pueden vender y no hay. Revisa si hay en otra parte, o avísale a Diego para pausar.', 'note'));
+    if (!d.cero_pub.length) c2.append(mk('div', 'No hay productos en 0 con publicación activa. 👍', 'note'));
+    d.cero_pub.forEach((x) => { const pubs = [(+x.ml ? 'ML ' + (+x.ml) : ''), (+x.shop ? 'Shopify ' + (+x.shop) : '')].filter(Boolean).join(' · '); const f = fila(x.sku + ' · stock ' + (+x.stock), String(x.nombre || '').slice(0, 70), (x.ubicacion ? '📍 ' + x.ubicacion : 'Sin ubicación') + ' · publicado: ' + (pubs || '—') + (x.ult_mov ? ' · último mov. ' + x.ult_mov : '')); f.addEventListener('click', () => abrir(x.sku)); c2.append(f); });
+    el.replaceChildren(c1, c2);
   }
 
   // ---------- Inventario ----------
