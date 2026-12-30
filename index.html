@@ -663,13 +663,21 @@ header button{background:transparent;border:1px solid #666;color:#fff;border-rad
             const r = await rpc('bodega_cerrar_venta', { p_canal: s.canal, p_ref: s.ref, p_codigo: cod }); const hs2 = hermanas(s).filter((h) => (h.llevadas || []).length);
             for (const h of hs2) await rpc('bodega_cerrar_venta', { p_canal: h.canal, p_ref: h.ref, p_codigo: cod });
             const extra = hs2.length ? ' También se cerraron ' + hs2.map((h) => h.ref).join(', ') + '.' : '';
-            V.msg = sin ? { t: '✓ ' + s.ref + ' cerrada sin etiqueta: las piezas ya están descontadas. Pega la etiqueta cuando la tengas.' + extra, k: 'am' } : (r && r.coincide === true ? { t: '✓ Etiqueta guardada y coincide con la venta. Cierra el paquete.' + extra, k: 'ok' } : { t: 'Etiqueta guardada (aún no se puede comparar con la venta). Revisa tú el pedido antes de cerrar el paquete.' + extra, k: 'am' });
+            V.msg = sin ? { t: '✓ Pedido ' + s.ref + ' cerrado por número de pedido: las piezas ya están descontadas.' + extra, k: 'ok' } : (r && r.coincide === true ? { t: '✓ Etiqueta guardada y coincide con la venta. Cierra el paquete.' + extra, k: 'ok' } : { t: 'Etiqueta guardada (aún no se puede comparar con la venta). Revisa tú el pedido antes de cerrar el paquete.' + extra, k: 'am' });
             sonar(true); V.cola = V.cola.filter((x) => x !== s && !hs2.includes(x)); V.cur = V.cola[0] || null; V.fase = 'armar';
           } catch (e) { V.msg = { t: '⛔ ' + e.message, k: 'no' }; sonar(false); }
           V.ocupado = false; pintarVentas(); imgsVentas();
         };
         lab.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); const v = lab.value.trim(); if (v) cerrar(v, false); } });
-        card.append(lab, botonCam(lab, () => { const v = lab.value.trim(); if (v) cerrar(v, false); }), bt('← Volver a las piezas', 'sm', () => { V.fase = 'armar'; V.msg = null; pintarVentas(); }), bt('📦 Cerrar SIN etiqueta (aún no la tengo)', 'sm', () => cerrar('(sin etiqueta)', true))); foco = lab;
+        const ped = mk('input', null, 'big'); ped.placeholder = 'Nº de pedido (ej. ' + String(s.ref).replace(/^#/, '') + ')'; ped.autocomplete = 'off'; ped.inputMode = 'numeric';
+        const nm = (x) => String(x || '').replace(/[^A-Za-z0-9]/g, '').toUpperCase();
+        const cerrarPed = () => {
+          const n = ped.value.trim(); if (!n) { V.msg = { t: 'Escribe el número de pedido para cerrar.', k: 'no' }; sonar(false); return pintarVentas(); }
+          if (nm(n) !== nm(s.ref)) { V.msg = { t: '⛔ Ese número no es de esta venta. Esta es la ' + s.canal + ' ' + s.ref + '. Revisa la etiqueta.', k: 'no' }; sonar(false); return pintarVentas(); }
+          cerrar('PEDIDO ' + nm(s.ref), 'pedido');
+        };
+        ped.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); cerrarPed(); } });
+        card.append(lab, botonCam(lab, () => { const v = lab.value.trim(); if (v) cerrar(v, false); }), bt('← Volver a las piezas', 'sm', () => { V.fase = 'armar'; V.msg = null; pintarVentas(); }), mk('label', 'O cierra con el número de pedido (el mismo que va en la etiqueta)'), ped, bt('📦 Cerrar pedido nº…', 'sm', cerrarPed)); foco = lab;
       }
     }
     if (s) { const lote = [s].concat(hermanas(s)); const b = bt('📅 Dejar esta venta para ' + txt + (lote.length > 1 ? ' (con su paquete)' : ''), 'sm'); b.style.marginTop = '10px'; b.addEventListener('click', () => aplazar(lote)); card.append(b); }
