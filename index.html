@@ -451,7 +451,7 @@ header button{background:transparent;border:1px solid #666;color:#fff;border-rad
   async function mapa(datos) {
     const el = $('#vmapa');
     if (!M.data || datos !== false) { el.replaceChildren(mk('div', 'Cargando…', 'note')); try { M.data = await rpc('bodega_mapa', {}); } catch (e) { el.replaceChildren(mk('div', '⛔ ' + e.message, 'msg no')); return; } }
-    if (M.svg[M.bod] == null) { try { const r = await fetch('planos/' + M.bod + '.svg?v=' + Date.now()); M.svg[M.bod] = r.ok ? await r.text() : ''; } catch (e) { M.svg[M.bod] = ''; } }
+    if (M.svg[M.bod] == null) { let t = ''; try { const r = await rpc('hs_plano', { p_bodega: M.bod.toUpperCase() }); t = (r && r.svg) || ''; } catch (e) { t = ''; } if (!t) { try { const r = await fetch('planos/' + M.bod + '.svg?v=' + Date.now()); t = r.ok ? await r.text() : ''; } catch (e) { t = ''; } } M.svg[M.bod] = t; }
     pintarMapa();
   }
   function colorArea(a, D) {
