@@ -107,6 +107,7 @@ header button{background:transparent;border:1px solid #666;color:#fff;border-rad
     </div>
     <div class="msg" id="msg" role="status" aria-live="polite"></div>
   </div>
+  <div id="valerta" hidden></div>
   <div id="vventas" hidden></div>
   <div id="vinv" hidden></div>
   <div id="vconteo" hidden></div>
@@ -221,11 +222,11 @@ header button{background:transparent;border:1px solid #666;color:#fff;border-rad
     S.modo = k; S.sel = null; S.mot = null; stopCam(); $('#cod').value = ''; $('#qty').value = ''; $('#sug').replaceChildren(); $('#prod').replaceChildren(); $('#cantbox').hidden = true; decir('');
     tabs.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.k === k)));
     const clasico = ['contar', 'entrada', 'salida'].includes(k);
-    $('#fl').hidden = !clasico; $('#vventas').hidden = k !== 'ventas'; $('#vinv').hidden = k !== 'inv'; $('#vadmin').hidden = k !== 'admin'; $('#vconteo').hidden = k !== 'conteo'; $('#vrepo').hidden = k !== 'repo'; $('#varr').hidden = k !== 'arr'; $('#vmapa').hidden = k !== 'mapa';
+    $('#fl').hidden = !clasico; $('#valerta').hidden = k !== 'ventas'; $('#vventas').hidden = k !== 'ventas'; $('#vinv').hidden = k !== 'inv'; $('#vadmin').hidden = k !== 'admin'; $('#vconteo').hidden = k !== 'conteo'; $('#vrepo').hidden = k !== 'repo'; $('#varr').hidden = k !== 'arr'; $('#vmapa').hidden = k !== 'mapa';
     $('#pie').textContent = PIE[k];
     $('#logc').style.display = (k === 'inv' || k === 'arr' || k === 'admin' || k === 'conteo' || k === 'repo' || k === 'mapa') ? 'none' : '';
     if (clasico) $('#cod').focus();
-    if (k === 'ventas') ventas(true);
+    if (k === 'ventas') { ventas(true); alertas(); }
     if (k === 'inv') inventario(true);
     if (k === 'arr') arreglar();
     if (k === 'mapa') mapa();
@@ -669,6 +670,41 @@ header button{background:transparent;border:1px solid #666;color:#fff;border-rad
   const ico = (c) => (/mercado/i.test(c) ? '🟡' : /web/i.test(c) ? '🛒' : '🏪');
   const vk = (s) => s.canal + '|' + s.ref;
   const hermanas = (x) => ((x && x.envio) ? V.cola.filter((y) => y !== x && y.envio === x.envio) : []);
+
+  // ---------- Alertas de stock (arriba de Ventas) ----------
+  const AL = { r: null, abierto: null, filas: [], cargando: false };
+  const ALT = [['cero_pub', '🔴', 'en cero y publicados'], ['se_acaba', '🟠', 'se acaban en 30 días'], ['cero_ventas', '⚪', 'en cero con ventas']];
+  async function alertas(tipo) {
+    const el = $('#valerta'); if (!el || AL.cargando) return; AL.cargando = true;
+    try {
+      const r = await rpc('bodega_alertas', { p_tipo: tipo || null }); AL.r = r; AL.abierto = tipo || null; AL.filas = (r && r.filas) || [];
+    } catch (e) { AL.cargando = false; el.replaceChildren(); return; }
+    AL.cargando = false; pintarAlertas();
+  }
+  function pintarAlertas() {
+    const el = $('#valerta'), r = AL.r; if (!r) return;
+    const total = ALT.reduce((a, t) => a + (+r[t[0]] || 0), 0); if (!total) { el.replaceChildren(); return; }
+    const box = mk('div', null, 'card'); box.style.cssText = 'padding:10px 12px';
+    box.append(mk('b', '⚠️ Stock: qué mirar hoy'));
+    const chips = mk('div', null, 'chips');
+    ALT.forEach(([k, ic, t]) => { const n = +r[k] || 0; if (!n) return; const b = bt(ic + ' ' + n + ' ' + t, '', () => { if (AL.abierto === k) { AL.abierto = null; AL.filas = []; pintarAlertas(); } else alertas(k); }); b.setAttribute('aria-pressed', String(AL.abierto === k)); chips.append(b); });
+    box.append(chips);
+    if (AL.abierto && AL.filas.length) {
+      const lst = mk('div'); lst.style.marginTop = '8px';
+      AL.filas.forEach((x) => {
+        const f = mk('div', null, 'llev'); f.style.cursor = 'pointer'; f.style.background = '#fff'; f.style.border = '1px solid #e2ddd6';
+        const det = AL.abierto === 'se_acaba' ? 'quedan ' + (+x.stock) + ' · vendió ' + (+x.vendidas_30d) + ' en 30 días · alcanza ~' + (+x.dias) + ' días'
+          : AL.abierto === 'cero_pub' ? 'en cero con ' + (+x.publicaciones) + ' publicación(es) activa(s)' : 'en cero · vendió ' + (+x.vendidas_30d) + ' en 30 días';
+        f.append(mk('b', x.sku), mk('div', x.nombre || ''), mk('div', (x.ubicacion ? '📍 ' + x.ubicacion + ' · ' : '') + det, 'note'));
+        f.addEventListener('click', () => { I.q = x.sku; I.filtro = 'todos'; ir('inv'); });
+        lst.append(f);
+      });
+      if (AL.filas.length >= 60) lst.append(mk('div', 'Se muestran los 60 más urgentes.', 'note'));
+      box.append(lst);
+    }
+    el.replaceChildren(box);
+  }
+
   async function ventas(recargar) {
     const el = $('#vventas');
     if (recargar || !V.cargada) {
