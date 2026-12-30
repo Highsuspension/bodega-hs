@@ -110,6 +110,7 @@ header button{background:transparent;border:1px solid #666;color:#fff;border-rad
   <div id="vventas" hidden></div>
   <div id="vinv" hidden></div>
   <div id="vconteo" hidden></div>
+  <div id="vmapa" hidden></div>
   <div id="vrepo" hidden></div>
   <div id="varr" hidden></div>
   <div id="vadmin" hidden></div>
@@ -125,7 +126,7 @@ header button{background:transparent;border:1px solid #666;color:#fff;border-rad
   const $ = (s) => document.querySelector(s);
   const mk = (t, x, c) => { const e = document.createElement(t); if (x != null) e.textContent = x; if (c) e.className = c; return e; };
   const bt = (t, c, f) => { const b = mk('button', t, c); b.type = 'button'; if (f) b.addEventListener('click', f); return b; };
-  const TABS = [['ventas', '🛒 Ventas'], ['inv', '📦 Inventario'], ['arr', '🛠️ Arreglar'], ['conteo', '📋 Conteo'], ['repo', '🔁 Repo'], ['entrada', '⬇️ Entrada'], ['salida', '⬆️ Salida']];
+  const TABS = [['ventas', '🛒 Ventas'], ['inv', '📦 Inventario'], ['arr', '🛠️ Arreglar'], ['conteo', '📋 Conteo'], ['mapa', '🗺️ Mapa'], ['repo', '🔁 Repo'], ['entrada', '⬇️ Entrada'], ['salida', '⬆️ Salida']];
   const MOT = { entrada: [['INGRESO', '📥 Ingreso (compra)'], ['DEVOLUCION', '↩️ Devolución']], salida: [['PRESENCIAL', '🏪 Presencial'], ['WSP', '🟢 WhatsApp'], ['TRASPASO', '🔁 Traspaso']] };
   const S = { admin: false, pw0: '', modo: 'ventas', sel: null, mot: null, ocupado: false, log: [], ses: null, nombre: '', edit: false };
   const V = { cola: [], cur: null, fase: 'armar', imgs: {}, tried: new Set(), sin: [], pend: null, msg: null, conf: null, ocupado: false, cargando: false, cargada: false, apl: { proximo: { texto: 'mañana' }, lista: [] } };
@@ -201,12 +202,13 @@ header button{background:transparent;border:1px solid #666;color:#fff;border-rad
 
   const tabs = $('#tabs');
   function armarTabs() {
-    tabs.replaceChildren(); const lst = S.soloConteo ? TABS.filter((t) => t[0] === 'conteo') : TABS.concat(S.admin ? [['admin', '⚙️ Admin']] : []); tabs.style.setProperty('--nt', lst.length);
+    tabs.replaceChildren(); const lst = S.soloConteo ? TABS.filter((t) => t[0] === 'conteo' || t[0] === 'mapa') : TABS.concat(S.admin ? [['admin', '⚙️ Admin']] : []); tabs.style.setProperty('--nt', lst.length);
     lst.forEach(([k, t]) => { const b = mk('button', t); b.type = 'button'; b.dataset.k = k; b.addEventListener('click', () => ir(k)); tabs.append(b); });
   }
   const PIE = {
     ventas: 'Ventas de Mercado Libre y Shopify por armar: ves la foto y lo que pidió el cliente, pinchas cada pieza que lleva y al final la etiqueta. Es lo mismo que ARMADO en la Central.',
     inv: 'Revisa tu inventario: busca por código, nombre o ubicación, o filtra por stock bajo, en cero, sin ubicación, etc.',
+    mapa: 'Plano de cada bodega. Verde: contado completo. Amarillo: contado a medias. Toca un recuadro para ver qué hay y contar ahí.',
     arr: 'Lo que hay que arreglar hoy: stock raro (se vendió más de lo que hay o quedó en 0) y productos en 0 que siguen publicados. Toca uno para abrirlo en Inventario y corregirlo.',
     repo: 'Repo: pasa unidades de la reserva (ej. B2-C4) al picking (ej. B1-C-E12F5). El stock total no cambia, solo dónde está. Mira abajo qué productos tienen el picking bajo.',
     conteo: 'Conteo por sector: elige dónde estás (ej. B2-C3), escanea o escribe cada producto y pon cuántos CONTASTE. No se cambia ningún stock: Diego revisa y aprueba en la Central. Si no escanea, escribe el código.',
@@ -219,13 +221,14 @@ header button{background:transparent;border:1px solid #666;color:#fff;border-rad
     S.modo = k; S.sel = null; S.mot = null; stopCam(); $('#cod').value = ''; $('#qty').value = ''; $('#sug').replaceChildren(); $('#prod').replaceChildren(); $('#cantbox').hidden = true; decir('');
     tabs.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.k === k)));
     const clasico = ['contar', 'entrada', 'salida'].includes(k);
-    $('#fl').hidden = !clasico; $('#vventas').hidden = k !== 'ventas'; $('#vinv').hidden = k !== 'inv'; $('#vadmin').hidden = k !== 'admin'; $('#vconteo').hidden = k !== 'conteo'; $('#vrepo').hidden = k !== 'repo'; $('#varr').hidden = k !== 'arr';
+    $('#fl').hidden = !clasico; $('#vventas').hidden = k !== 'ventas'; $('#vinv').hidden = k !== 'inv'; $('#vadmin').hidden = k !== 'admin'; $('#vconteo').hidden = k !== 'conteo'; $('#vrepo').hidden = k !== 'repo'; $('#varr').hidden = k !== 'arr'; $('#vmapa').hidden = k !== 'mapa';
     $('#pie').textContent = PIE[k];
-    $('#logc').style.display = (k === 'inv' || k === 'arr' || k === 'admin' || k === 'conteo' || k === 'repo') ? 'none' : '';
+    $('#logc').style.display = (k === 'inv' || k === 'arr' || k === 'admin' || k === 'conteo' || k === 'repo' || k === 'mapa') ? 'none' : '';
     if (clasico) $('#cod').focus();
     if (k === 'ventas') ventas(true);
     if (k === 'inv') inventario(true);
     if (k === 'arr') arreglar();
+    if (k === 'mapa') mapa();
     if (k === 'admin') admin();
     if (k === 'conteo') conteo();
     if (k === 'repo') repo();
@@ -332,7 +335,7 @@ header button{background:transparent;border:1px solid #666;color:#fff;border-rad
     }).catch((e) => { const c = mk('div', null, 'card'); c.append(mk('div', '⛔ ' + e.message, 'msg no')); el.replaceChildren(c); });
   }
   function armarConteo(el, est) {
-    const st = { p: null, ya: null };
+    const st = { p: null, ya: null, filtro: '', areas: [] };
     const card = mk('div', null, 'card');
     const prog = mk('div', null, 'note');
     const setProg = (e) => { prog.textContent = e.campana + ' · tú llevas ' + e.mis_lineas + ' líneas · entre todos: ' + e.skus_contados + ' productos contados de ' + e.skus_con_stock + ' con stock'; };
@@ -345,11 +348,30 @@ header button{background:transparent;border:1px solid #666;color:#fff;border-rad
     const dec = (t, k) => { msg.className = 'msg ' + (k || ''); msg.textContent = t || ''; msg.style.display = t ? '' : 'none'; };
     const sug = mk('div'); const prod = mk('div');
     const lineas = mk('div', null, 'card');
+    const ar = mk('div');
+    const CORTO = { B1: 'Bodega 1', B2: 'Bodega 2', 'B1-PA': 'Pieza A', 'B1-PB': 'Pieza B', 'B1-PC': 'Contenido', 'B1-E': 'Estantes' };
+    const pintarAreas = () => {
+      const A = st.areas; ar.replaceChildren(); if (!A.length) return;
+      const por = {}; A.forEach((a) => { por[a.codigo] = a; });
+      const hijos = (c) => A.filter((a) => a.padre === c).sort((x, y) => x.orden - y.orden);
+      const ids = []; for (let c = por[st.filtro]; c; c = por[c.padre]) ids.unshift(c.codigo);
+      const fila = (tit, lista, actual) => { const d = mk('div', null, 'chips'); d.append(mk('span', tit, 'note')); lista.forEach((a) => { const b = bt((CORTO[a.codigo] || a.codigo.replace(/^.*-/, '')) + (a.skus_contados ? ' · ' + a.skus_contados : ''), '', () => { st.filtro = a.codigo; if (a.nivel === 'cuadrante' || !hijos(a.codigo).length) { ub.value = a.codigo; try { localStorage.setItem('hs-conteo-ub', a.codigo); } catch (e) {} } refrescar(); pintarAreas(); }); b.setAttribute('aria-pressed', String(a.codigo === actual)); d.append(b); }); return d; };
+      const todo = bt('Todo', '', () => { st.filtro = ''; refrescar(); pintarAreas(); }); todo.setAttribute('aria-pressed', String(!st.filtro));
+      const f1 = fila('Ver lo contado en:', A.filter((a) => !a.padre).sort((x, y) => x.orden - y.orden), ids[0] || ''); f1.insertBefore(todo, f1.children[1]);
+      ar.append(f1);
+      if (ids[0] && hijos(ids[0]).length) ar.append(fila('', hijos(ids[0]), ids[1] || ''));
+      if (ids[1] && hijos(ids[1]).length) ar.append(fila('', hijos(ids[1]), ids[2] || ''));
+    };
+    rpc('bodega_mapa', {}).then((m) => {
+      st.areas = m.areas || []; const hoja = (a) => a.nivel === 'cuadrante' || (a.nivel === 'zona' && !st.areas.some((x) => x.padre === a.codigo));
+      const nuevas = st.areas.filter(hoja).map((a) => a.codigo); if (nuevas.length) { dl.replaceChildren(); nuevas.forEach((c) => dl.append(new Option(c))); }
+      pintarAreas();
+    }).catch(() => {});
     const ubOk = () => { const u = ubNorm(ub.value); if (!u) { dec('Primero escribe en qué ubicación estás contando (ej: B2-C3).', 'no'); sonar(false); ub.focus(); return null; } try { localStorage.setItem('hs-conteo-ub', u); } catch (e) {} return u; };
 
     async function refrescar() {
       try { setProg(await rpc('bodega_conteo_estado', {})); } catch (e) {}
-      const u = ubNorm(ub.value); lineas.replaceChildren(mk('h2', 'Lo contado' + (u ? ' en ' + u : '')));
+      const u = st.filtro || ubNorm(ub.value); lineas.replaceChildren(mk('h2', 'Lo contado' + (u ? ' en ' + u : '')));
       try {
         const L = await rpc('bodega_conteo_lineas', { p_ubicacion: u || null, p_limite: 60 });
         if (!L.length) { lineas.append(mk('div', 'Todavía no hay nada contado aquí.', 'note')); return; }
@@ -418,8 +440,87 @@ header button{background:transparent;border:1px solid #666;color:#fff;border-rad
     nsBox.append(mk('label', 'Producto que no está en el sistema'), nt, mk('label', 'Cantidad'), nq, mk('label', 'Nota'), nn, nok);
     const nsBtn = bt('❓ No está en el sistema', 'mot', () => { nsBox.hidden = !nsBox.hidden; if (!nsBox.hidden) nt.focus(); });
 
-    card.append(mk('h2', '📋 Conteo'), prog, mk('label', '1. ¿Dónde estás contando?'), ub, dl, mk('label', '2. Producto'), cod, botonCam(cod, () => { st.via = 'escaneo'; buscarC(); }), sug, prod, msg, nsBtn, nsBox);
+    card.append(mk('h2', '📋 Conteo'), prog, mk('label', '1. ¿Dónde estás contando?'), ub, dl, ar, mk('label', '2. Producto'), cod, botonCam(cod, () => { st.via = 'escaneo'; buscarC(); }), sug, prod, msg, nsBtn, nsBox);
     el.replaceChildren(card, lineas); refrescar(); setTimeout(() => (ub.value ? cod : ub).focus(), 50);
+  }
+
+
+  // ---------- Mapa: plano tocable de cada bodega (lee los recuadros de la base) ----------
+  const M = { bod: 'b1', data: null, svg: {}, sel: null, msg: null };
+  async function mapa(datos) {
+    const el = $('#vmapa');
+    if (!M.data || datos !== false) { el.replaceChildren(mk('div', 'Cargando…', 'note')); try { M.data = await rpc('bodega_mapa', {}); } catch (e) { el.replaceChildren(mk('div', '⛔ ' + e.message, 'msg no')); return; } }
+    if (M.svg[M.bod] == null) { try { const r = await fetch('planos/' + M.bod + '.svg?v=' + Date.now()); M.svg[M.bod] = r.ok ? await r.text() : ''; } catch (e) { M.svg[M.bod] = ''; } }
+    pintarMapa();
+  }
+  function colorArea(a, D) {
+    if (!a || !D.hay_conteo || !(a.skus_contados > 0)) return null;
+    return (a.por_contar == null || a.por_contar === 0) ? '#86EFAC' : '#FDE047';
+  }
+  function pintarMapa() {
+    const el = $('#vmapa'), D = M.data, por = {}; D.areas.forEach((a) => { por[a.codigo] = a; });
+    const card = mk('div', null, 'card'), chips = mk('div', null, 'chips');
+    [['b1', 'Bodega 1 · 2º piso'], ['b2', 'Bodega 2 · 1er piso']].forEach(([k, t]) => { const b = bt(t, '', () => { M.bod = k; M.sel = null; M.msg = null; mapa(false); }); b.setAttribute('aria-pressed', String(M.bod === k)); chips.append(b); });
+    card.append(mk('h2', '🗺️ Mapa'), chips, mk('div', D.hay_conteo ? '🟩 contado completo · 🟨 contado a medias · sin color: nada contado todavía. Toca un recuadro.' : 'Toca un recuadro para ver qué hay ahí.', 'note'));
+    const box = mk('div'); box.style.cssText = 'margin-top:10px;overflow:auto';
+    const txt = M.svg[M.bod] || ''; let svg = null;
+    if (txt && !/<script|\son\w+\s*=/i.test(txt)) { const root = new DOMParser().parseFromString(txt, 'image/svg+xml').documentElement; if (root && root.nodeName === 'svg') svg = document.importNode(root, true); }
+    const dibujados = new Set();
+    if (!svg) box.append(mk('div', 'No pude cargar el plano. Revisa la conexión.', 'msg no'));
+    else {
+      svg.removeAttribute('width'); svg.removeAttribute('height'); svg.style.cssText = 'width:100%;height:auto;display:block;touch-action:manipulation';
+      svg.querySelectorAll('g[data-codigo]').forEach((g) => {
+        const cod = g.getAttribute('data-codigo'); dibujados.add(cod); g.style.cursor = 'pointer';
+        const formas = g.querySelectorAll('rect,polygon'), col = colorArea(por[cod], D);
+        if (col) formas.forEach((f, i) => { if (i === 0 || f.tagName === 'polygon') f.setAttribute('fill', col); });
+        if (M.sel === cod) formas.forEach((f) => { f.setAttribute('stroke', '#2563eb'); f.setAttribute('stroke-width', '5'); });
+        g.addEventListener('click', () => { M.sel = cod; M.msg = null; pintarMapa(); const p = $('#vmapa .area'); if (p) p.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); });
+      });
+      box.append(svg);
+    }
+    card.append(box);
+    const sin = D.areas.filter((a) => a.nivel === 'cuadrante' && a.bodega === M.bod.toUpperCase() && !dibujados.has(a.codigo));
+    if (svg && sin.length) { const ch = mk('div', null, 'chips'); ch.append(mk('span', 'Cuadrantes sin dibujo en el plano:', 'note')); sin.forEach((a) => { const b = bt(a.codigo + (a.skus_contados ? ' · ' + a.skus_contados : ''), '', () => { M.sel = a.codigo; M.msg = null; pintarMapa(); }); b.setAttribute('aria-pressed', String(M.sel === a.codigo)); ch.append(b); }); card.append(ch); }
+    el.replaceChildren(card);
+    if (M.sel) el.append(panelArea(por));
+    if (D.admin) el.append(panelCrear());
+  }
+  function panelArea(por) {
+    const a = por[M.sel], D = M.data, c = mk('div', null, 'card area');
+    if (!a) { c.append(mk('div', 'Ese recuadro no está en la lista.', 'msg no')); return c; }
+    c.append(mk('h2', a.nombre + ' · ' + a.codigo));
+    c.append(mk('div', (D.hay_conteo ? 'Contado: ' + a.skus_contados + ' producto(s) en ' + a.lineas + ' línea(s)' : 'No hay conteo abierto') + (a.skus_sistema != null ? ' · el sistema dice ' + a.skus_sistema + ' producto(s)' + (D.hay_conteo ? ', faltan por contar ' + a.por_contar : '') : ''), 'note'));
+    const hijos = D.areas.filter((x) => x.padre === a.codigo).sort((x, y) => x.orden - y.orden);
+    if (hijos.length) { const ch = mk('div', null, 'chips'); hijos.forEach((h) => ch.append(bt(h.codigo.replace(/^.*-/, '') + (h.skus_contados ? ' · ' + h.skus_contados : ''), '', () => { M.sel = h.codigo; pintarMapa(); }))); c.append(ch); }
+    const acc = mk('div', null, 'chips');
+    if (D.hay_conteo && !hijos.length) acc.append(bt('📋 Contar aquí', 'sm pr', () => { try { localStorage.setItem('hs-conteo-ub', a.codigo); } catch (e) {} ir('conteo'); }));
+    if (D.admin && a.nivel === 'cuadrante') {
+      let paso = 0; const q = bt('🗑️ Quitar cuadrante', 'sm', async () => {
+        if (!paso) { paso = 1; q.textContent = '¿Seguro? Toca otra vez'; setTimeout(() => { paso = 0; q.textContent = '🗑️ Quitar cuadrante'; }, 5000); return; }
+        try { await rpc('bodega_cuadrante_quitar', { p_codigo: a.codigo }); M.msg = { t: '✓ Cuadrante ' + a.codigo + ' quitado.', k: 'ok' }; M.sel = null; mapa(true); } catch (e) { M.msg = { t: '⛔ ' + e.message, k: 'no' }; pintarMapa(); }
+      }); acc.append(q);
+    }
+    if (acc.children.length) c.append(acc);
+    if (!D.ciego) {
+      const cont = mk('div'); cont.append(mk('div', 'Cargando contenido…', 'note')); c.append(cont);
+      rpc('bodega_area_contenido', { p_codigo: a.codigo }).then((r) => pintarContenido(cont, r)).catch((e) => cont.replaceChildren(mk('div', '⛔ ' + e.message, 'msg no')));
+    }
+    return c;
+  }
+  function pintarContenido(cont, d) {
+    cont.replaceChildren();
+    const sec = (tit, arr, f) => { cont.append(mk('b', tit + ' (' + arr.length + ')')); if (!arr.length) cont.append(mk('div', 'Nada.', 'note')); arr.forEach((x) => { const fila = mk('div', null, 'fila'); f(fila, x); cont.append(fila); }); };
+    sec('Según el sistema', d.sistema, (fila, x) => { fila.style.cursor = 'pointer'; fila.append(mk('b', x.sku + ' · ' + (+x.cantidad) + ' u.' + (x.origen === 'reserva' ? ' (reserva)' : '')), mk('div', x.nombre || ''), mk('div', '📍 ' + x.ubicacion, 'note')); fila.addEventListener('click', () => { I.q = x.sku; I.filtro = 'todos'; ir('inv'); }); });
+    sec('Contado en el conteo', d.contado, (fila, x) => fila.append(mk('b', (x.sku || '❓') + ' · ' + (+x.cantidad) + ' u.'), mk('div', x.nombre || ''), mk('div', '📍 ' + x.ubicacion + ' · ' + x.contador, 'note')));
+  }
+  function panelCrear() {
+    const c = mk('div', null, 'card'); c.append(mk('h2', '➕ Crear cuadrante'), mk('div', 'Elige dónde va el cuadrante nuevo. Se numera solo (el siguiente libre).', 'note'));
+    if (M.msg) c.append(mk('div', M.msg.t, 'msg ' + M.msg.k));
+    const ch = mk('div', null, 'chips');
+    (M.bod === 'b1' ? [['B1-PA', 'Pieza A'], ['B1-PB', 'Pieza B'], ['B1-PC', 'Contenido'], ['B1-E', 'Estante']] : [['B2', 'Bodega 2']]).forEach(([cod, t]) => ch.append(bt('+ ' + t, '', async () => {
+      try { const r = await rpc('bodega_cuadrante_crear', { p_padre: cod }); M.msg = { t: '✓ Creado ' + r.codigo + '. Ya cuenta en el conteo; para verlo dibujado hay que agregarlo al plano.', k: 'ok' }; M.sel = r.codigo; await mapa(true); } catch (e) { M.msg = { t: '⛔ ' + e.message, k: 'no' }; pintarMapa(); }
+    })));
+    c.append(ch); return c;
   }
 
   // ---------- Repo: pasar unidades de la reserva (B2, cajas) al picking (B1-C-E..) sin cambiar el stock total ----------
