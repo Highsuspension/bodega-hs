@@ -356,7 +356,7 @@ header button{background:transparent;border:1px solid #666;color:#fff;border-rad
       const por = {}; A.forEach((a) => { por[a.codigo] = a; });
       const hijos = (c) => A.filter((a) => a.padre === c).sort((x, y) => x.orden - y.orden);
       const ids = []; for (let c = por[st.filtro]; c; c = por[c.padre]) ids.unshift(c.codigo);
-      const fila = (tit, lista, actual) => { const d = mk('div', null, 'chips'); d.append(mk('span', tit, 'note')); lista.forEach((a) => { const b = bt((CORTO[a.codigo] || a.codigo.replace(/^.*-/, '')) + (a.skus_contados ? ' · ' + a.skus_contados : ''), '', () => { st.filtro = a.codigo; if (a.nivel === 'cuadrante' || !hijos(a.codigo).length) { ub.value = a.codigo; try { localStorage.setItem('hs-conteo-ub', a.codigo); } catch (e) {} } refrescar(); pintarAreas(); }); b.setAttribute('aria-pressed', String(a.codigo === actual)); d.append(b); }); return d; };
+      const fila = (tit, lista, actual) => { const d = mk('div', null, 'chips'); d.append(mk('span', tit, 'note')); lista.forEach((a) => { const b = bt((CORTO[a.codigo] || a.codigo.replace(/^.*-/, '')) + (a.skus_contados ? ' · ' + a.skus_contados : ''), '', () => { st.filtro = a.codigo; refrescar(); pintarAreas(); }); b.setAttribute('aria-pressed', String(a.codigo === actual)); d.append(b); }); return d; };
       const todo = bt('Todo', '', () => { st.filtro = ''; refrescar(); pintarAreas(); }); todo.setAttribute('aria-pressed', String(!st.filtro));
       const f1 = fila('Ver lo contado en:', A.filter((a) => !a.padre).sort((x, y) => x.orden - y.orden), ids[0] || ''); f1.insertBefore(todo, f1.children[1]);
       ar.append(f1);
@@ -373,6 +373,7 @@ header button{background:transparent;border:1px solid #666;color:#fff;border-rad
     async function refrescar() {
       try { setProg(await rpc('bodega_conteo_estado', {})); } catch (e) {}
       const u = st.filtro || ubNorm(ub.value); lineas.replaceChildren(mk('h2', 'Lo contado' + (u ? ' en ' + u : '')));
+      if (st.filtro && ubNorm(ub.value) && st.filtro !== ubNorm(ub.value)) lineas.append(mk('div', 'Estás VIENDO ' + st.filtro + ' pero CONTANDO en ' + ubNorm(ub.value) + '. Lo que escanees se guarda en ' + ubNorm(ub.value) + '.', 'msg am'));
       try {
         const L = await rpc('bodega_conteo_lineas', { p_ubicacion: u || null, p_limite: 60 });
         if (!L.length) { lineas.append(mk('div', 'Todavía no hay nada contado aquí.', 'note')); return; }
