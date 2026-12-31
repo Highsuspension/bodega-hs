@@ -475,7 +475,7 @@ header button{background:transparent;border:1px solid #666;color:#fff;border-rad
     PE.barra = mk('div'); PE.msgEl = mk('div'); PE.panel = mk('div'); PE.caja = mk('div');
     PE.caja.style.cssText = 'margin-top:10px;overflow:auto;border:2px solid var(--bd);border-radius:10px;max-height:70vh;background:#fff';
     card.append(mk('h2', '✏️ Editar plano · ' + PE.d.nombre), PE.barra, PE.msgEl, PE.caja, PE.panel);
-    el.replaceChildren(card); barraEditor(); dibujarEditor(); panelEditor();
+    PE.svg = null; el.replaceChildren(card); barraEditor(); dibujarEditor(); panelEditor();
   }
   function msgEd(t, k) { PE.msg = t ? { t, k } : null; PE.msgEl.replaceChildren(); if (t) PE.msgEl.append(mk('div', t, 'msg ' + k)); }
   function barraEditor() {
@@ -523,8 +523,9 @@ header button{background:transparent;border:1px solid #666;color:#fff;border-rad
     } catch (e) { msgEd('⛔ ' + e.message, 'no'); }
   }
   function dibujarEditor() {
-    const A = PE.d, f = PE.f; PE.caja.replaceChildren();
-    const svg = se('svg', { viewBox: '0 0 ' + A.ancho + ' ' + A.alto, xmlns: NS }); PE.svg = svg;
+    const A = PE.d, f = PE.f;
+    let nuevo = false, svg = PE.svg;
+    if (!svg || !svg.isConnected || svg.parentNode !== PE.caja) { PE.caja.replaceChildren(); svg = se('svg', { viewBox: '0 0 ' + A.ancho + ' ' + A.alto, xmlns: NS }); PE.svg = svg; nuevo = true; } else svg.replaceChildren();
     svg.style.cssText = 'width:' + (PE.zoom * 100) + '%;height:auto;display:block;user-select:none;-webkit-user-select:none;touch-action:' + (PE.modo === 'editar' ? 'none' : 'auto');
     const marco = se('g', { 'pointer-events': 'none' }); marco.innerHTML = A.marco_svg || ''; if (/<script|\son\w+\s*=/i.test(A.marco_svg || '')) marco.innerHTML = ''; svg.append(marco);
     const ar = A.area; svg.append(se('rect', { x: ar.x0, y: ar.y0, width: ar.x1 - ar.x0, height: ar.y1 - ar.y0, fill: 'none', stroke: '#2563eb', 'stroke-width': 1, 'stroke-dasharray': '4 4', 'pointer-events': 'none', opacity: '.35' }));
@@ -540,7 +541,7 @@ header button{background:transparent;border:1px solid #666;color:#fff;border-rad
       svg.append(se('rect', { x: o.x, y: o.y, width: o.w, height: o.h, fill: 'none', stroke: '#2563eb', 'stroke-width': 3, 'pointer-events': 'none' }));
       [['nw', o.x, o.y], ['ne', o.x + o.w, o.y], ['sw', o.x, o.y + o.h], ['se', o.x + o.w, o.y + o.h]].forEach(([h, cx, cy]) => svg.append(se('circle', { cx, cy, r, fill: '#2563eb', stroke: '#fff', 'stroke-width': 2, 'data-h': h })));
     }
-    ponerGestos(svg); PE.caja.append(svg);
+    if (nuevo) { ponerGestos(svg); PE.caja.append(svg); }
   }
   function ponerGestos(svg) {
     const ptrs = new Map(); let drag = null, pinch = null;
