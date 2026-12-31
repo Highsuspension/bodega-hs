@@ -128,7 +128,7 @@ header button{background:transparent;border:1px solid #666;color:#fff;border-rad
   const mk = (t, x, c) => { const e = document.createElement(t); if (x != null) e.textContent = x; if (c) e.className = c; return e; };
   const bt = (t, c, f) => { const b = mk('button', t, c); b.type = 'button'; if (f) b.addEventListener('click', f); return b; };
   const TABS = [['ventas', '🛒 Ventas'], ['inv', '📦 Inventario'], ['arr', '🛠️ Arreglar'], ['conteo', '📋 Conteo'], ['mapa', '🗺️ Mapa'], ['repo', '🔁 Repo'], ['entrada', '⬇️ Entrada'], ['salida', '⬆️ Salida']];
-  const MOT = { entrada: [['INGRESO', '📥 Ingreso (compra)'], ['DEVOLUCION', '↩️ Devolución']], salida: [['PRESENCIAL', '🏪 Presencial'], ['WSP', '🟢 WhatsApp'], ['TRASPASO', '🔁 Traspaso']] };
+  const MOT = { entrada: [['INGRESO', '📥 Ingreso (compra)'], ['DEVOLUCION', '↩️ Devolución']], salida: [['PRESENCIAL', '🏪 Presencial'], ['WSP', '🟢 WhatsApp'], ['TRASPASO', '🔁 Traspaso'], ['FULL', '📦 Full'], ['CAMBIO', '🔄 Cambio de producto']] };
   const S = { admin: false, pw0: '', modo: 'ventas', sel: null, mot: null, ocupado: false, log: [], ses: null, nombre: '', edit: false };
   const V = { cola: [], cur: null, fase: 'armar', imgs: {}, tried: new Set(), sin: [], pend: null, msg: null, conf: null, ocupado: false, cargando: false, cargada: false, apl: { proximo: { texto: 'mañana' }, lista: [] } };
   const I = { filtro: 'todos', q: '', total: 0, filas: [], ficha: null, msg: null };
