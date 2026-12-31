@@ -446,11 +446,179 @@ header button{background:transparent;border:1px solid #666;color:#fff;border-rad
   }
 
 
+  // ---------- Editor del plano: mover con el dedo, pellizcar para agrandar/achicar, agregar y quitar (solo admin y quienes tengan permiso) ----------
+  const PE = { bod: 'b1', d: null, f: [], sel: -1, undo: [], modo: 'editar', zoom: 1, sucio: false, msg: null, pend: null };
+  const NS = 'http://www.w3.org/2000/svg';
+  const se = (tag, at) => { const e = document.createElementNS(NS, tag); Object.keys(at || {}).forEach((k) => e.setAttribute(k, at[k])); return e; };
+  const cl = (a) => JSON.parse(JSON.stringify(a));
+  const snap = (v) => Math.round(v / 2) * 2;
+  const COLORES = [['#8ED8F8', 'Celeste'], ['#F47B20', 'Naranja'], ['#FFE2CC', 'Durazno'], ['#FFFFFF', 'Blanco'], ['#E6F6FE', 'Celeste claro'], ['#111111', 'Negro'], ['#D1D5DB', 'Gris']];
+  function lineasTexto(f) {
+    const L = String(f.etiqueta || '').split('\n'), n = L.length, lh = f.fs * 1.15; let y0, xt, an;
+    if (f.al === 'c' && f.tipo !== 'texto') { y0 = f.y + f.h / 2 - (n - 1) * lh / 2 + f.fs * 0.35; xt = f.x + f.w / 2; an = 'middle'; }
+    else if (f.al === 'tc') { y0 = f.y + 12 + f.fs * 0.71; xt = f.x + f.w / 2; an = 'middle'; }
+    else if (f.al === 'tl') { y0 = f.y + 12 + f.fs * 0.71; xt = f.x + 15; an = 'start'; }
+    else if (f.tipo === 'texto' && f.al === 'c') { y0 = f.y + f.fs * 0.85; xt = f.x + f.w / 2; an = 'middle'; }
+    else { y0 = f.y + f.fs * 0.85; xt = f.x; an = 'start'; }
+    return L.map((t, i) => ({ t, x: xt, y: y0 + i * lh, an }));
+  }
+  async function editarPlano() {
+    const el = $('#vmapa'); el.replaceChildren(mk('div', 'Cargando el plano…', 'note'));
+    try { PE.d = await rpc('bodega_plano_formas', { p_bodega: M.bod.toUpperCase() }); } catch (e) { el.replaceChildren(mk('div', '⛔ ' + e.message, 'msg no')); return; }
+    if (!PE.d.puede_editar) { el.replaceChildren(mk('div', '⛔ No tienes permiso para editar el plano.', 'msg no')); return; }
+    PE.bod = M.bod; PE.f = PE.d.formas || []; PE.sel = -1; PE.undo = []; PE.sucio = false; PE.modo = 'editar'; PE.zoom = 1; PE.msg = null; PE.pend = null;
+    armarEditor();
+  }
+  function guardarUndo() { PE.undo.push(cl(PE.f)); if (PE.undo.length > 40) PE.undo.shift(); }
+  function armarEditor() {
+    const el = $('#vmapa'), card = mk('div', null, 'card'); PE.root = card;
+    PE.barra = mk('div'); PE.msgEl = mk('div'); PE.panel = mk('div'); PE.caja = mk('div');
+    PE.caja.style.cssText = 'margin-top:10px;overflow:auto;border:2px solid var(--bd);border-radius:10px;max-height:70vh;background:#fff';
+    card.append(mk('h2', '✏️ Editar plano · ' + PE.d.nombre), PE.barra, PE.msgEl, PE.caja, PE.panel);
+    el.replaceChildren(card); barraEditor(); dibujarEditor(); panelEditor();
+  }
+  function msgEd(t, k) { PE.msg = t ? { t, k } : null; PE.msgEl.replaceChildren(); if (t) PE.msgEl.append(mk('div', t, 'msg ' + k)); }
+  function barraEditor() {
+    const b = PE.barra; b.replaceChildren();
+    const fila1 = mk('div', null, 'chips');
+    const mm = bt('☝️ Editar', '', () => { PE.modo = 'editar'; barraEditor(); dibujarEditor(); }); mm.setAttribute('aria-pressed', String(PE.modo === 'editar'));
+    const md = bt('✋ Desplazar', '', () => { PE.modo = 'ver'; barraEditor(); dibujarEditor(); }); md.setAttribute('aria-pressed', String(PE.modo === 'ver'));
+    fila1.append(mm, md, bt('🔍＋', '', () => { PE.zoom = Math.min(3, PE.zoom + 0.5); dibujarEditor(); }), bt('🔍－', '', () => { PE.zoom = Math.max(1, PE.zoom - 0.5); dibujarEditor(); }));
+    const fila2 = mk('div', null, 'chips');
+    const hint = mk('div', 'Un dedo: mover. Dos dedos sobre la figura: pellizca para agrandar o achicar (en horizontal cambia el ancho, en vertical el alto). Las esquinas azules también estiran.', 'note');
+    const add = mk('div', null, 'chips'); add.append(mk('span', 'Agregar:', 'note'));
+    if (PE.bod === 'b1') { [['B1-PA', 'Cuadrante Pieza A'], ['B1-PB', 'Cuadrante Pieza B'], ['B1-PC', 'Cuadrante Contenido']].forEach(([c, t]) => add.append(bt('+ ' + t, 'sm', () => agregarCuadrante(c)))); add.append(bt('+ Estante', 'sm', () => agregarCuadrante('B1-E'))); }
+    else add.append(bt('+ Cuadrante', 'sm', () => agregarCuadrante('B2')));
+    add.append(bt('+ Sala/zona', 'sm', () => agregarForma({ tipo: 'sala', etiqueta: 'NUEVA SALA', w: 120, h: 70, fill: '#E6F6FE', fs: 16 })), bt('+ Mesa', 'sm', () => agregarForma({ tipo: 'mesa', etiqueta: 'T', w: 60, h: 60, fill: '#111111', stroke: '#111111', tc: '#FFFFFF', fs: 28 })), bt('+ Espacio libre', 'sm', () => agregarForma({ tipo: 'libre', etiqueta: 'LIBRE', w: 100, h: 62, fill: '#FFFFFF', stroke: '#F47B20', dash: '6 4', tc: '#F47B20', fs: 14 })), bt('+ Texto', 'sm', () => agregarForma({ tipo: 'texto', etiqueta: 'TEXTO', w: 80, h: 22, fill: 'none', stroke: 'none', sw: 0, al: 'c', fs: 18 })));
+    const acc = mk('div', null, 'chips');
+    const un = bt('↩ Deshacer', 'sm', () => { if (!PE.undo.length) { msgEd('No hay nada que deshacer en esta edición.', 'am'); return; } PE.f = PE.undo.pop(); PE.sel = -1; PE.sucio = true; msgEd('', ''); dibujarEditor(); panelEditor(); });
+    const gu = bt('💾 Guardar plano', 'sm pr', guardarPlano);
+    let paso = 0; const sa = bt('✖ Salir', 'sm', () => { if (PE.sucio && !paso) { paso = 1; sa.textContent = 'Hay cambios sin guardar: toca otra vez para salir'; setTimeout(() => { paso = 0; sa.textContent = '✖ Salir'; }, 5000); return; } M.svg[M.bod] = null; mapa(false); });
+    acc.append(gu, un, sa);
+    if (PE.d.hay_anterior) { let p2 = 0; const vv = bt('⏪ Volver a la versión guardada anterior', 'sm', async () => { if (!p2) { p2 = 1; vv.textContent = '¿Seguro? Toca otra vez'; setTimeout(() => { p2 = 0; vv.textContent = '⏪ Volver a la versión guardada anterior'; }, 5000); return; } try { await rpc('bodega_plano_deshacer', { p_bodega: PE.bod.toUpperCase() }); M.svg[M.bod] = null; await editarPlano(); msgEd('✓ Volviste a la versión anterior.', 'ok'); } catch (e) { msgEd('⛔ ' + e.message, 'no'); } }); acc.append(vv); }
+    b.append(fila1, hint, add, acc);
+  }
+  async function guardarPlano() {
+    msgEd('Guardando…', 'am');
+    try { const r = await rpc('bodega_plano_guardar', { p_bodega: PE.bod.toUpperCase(), p_formas: PE.f, p_nota: null }); PE.sucio = false; PE.undo = []; M.svg[PE.bod] = null; PE.d.hay_anterior = true; barraEditor(); msgEd('✓ Plano guardado (versión ' + r.version + '). Ya lo ven todos, también la Central.', 'ok'); sonar(true); }
+    catch (e) { msgEd('⛔ ' + e.message + ' — no se guardó.', 'no'); sonar(false); }
+  }
+  function centroVisible(w, h) {
+    const s = PE.svg; const A = PE.d.area; let cx = PE.d.ancho / 2, cy = (A.y0 + A.y1) / 2;
+    if (s) { const r = s.getBoundingClientRect(), k = r.width / PE.d.ancho; if (k > 0) { cy = ((window.innerHeight / 2) - r.top) / k; } }
+    cy = Math.max(A.y0, Math.min(A.y1 - h, cy - h / 2)); cx = Math.max(A.x0, Math.min(A.x1 - w, cx - w / 2));
+    return [snap(cx), snap(cy)];
+  }
+  function agregarForma(p) {
+    guardarUndo(); const f = Object.assign({ tipo: 'sala', codigo: null, etiqueta: '', x: 0, y: 0, w: 80, h: 60, fill: '#FFFFFF', stroke: '#111111', sw: 2, dash: null, fs: 16, al: 'c', tc: '#111111' }, p);
+    [f.x, f.y] = centroVisible(f.w, f.h); PE.f.push(f); PE.sel = PE.f.length - 1; PE.sucio = true; dibujarEditor(); panelEditor();
+  }
+  async function agregarCuadrante(padre) {
+    msgEd('Creando el cuadrante…', 'am');
+    try {
+      const r = await rpc('bodega_cuadrante_crear', { p_padre: padre }); const cod = r.codigo; const ro = /^E\d+$/.test(cod);
+      const et = ro ? cod : cod.replace(/^.*-(C\d+)$/, '$1');
+      agregarForma({ tipo: ro ? 'estante' : 'cuadrante', codigo: cod, etiqueta: et, w: ro ? 78 : 64, h: 62, fill: (ro || padre === 'B2') ? '#F47B20' : '#8ED8F8', fs: ro ? 24 : 22 });
+      msgEd('✓ Creado ' + cod + '. Colócalo en su lugar y guarda el plano.', 'ok');
+    } catch (e) { msgEd('⛔ ' + e.message, 'no'); }
+  }
+  function dibujarEditor() {
+    const A = PE.d, f = PE.f; PE.caja.replaceChildren();
+    const svg = se('svg', { viewBox: '0 0 ' + A.ancho + ' ' + A.alto, xmlns: NS }); PE.svg = svg;
+    svg.style.cssText = 'width:' + (PE.zoom * 100) + '%;height:auto;display:block;user-select:none;-webkit-user-select:none;touch-action:' + (PE.modo === 'editar' ? 'none' : 'auto');
+    const marco = se('g', { 'pointer-events': 'none' }); marco.innerHTML = A.marco_svg || ''; if (/<script|\son\w+\s*=/i.test(A.marco_svg || '')) marco.innerHTML = ''; svg.append(marco);
+    const ar = A.area; svg.append(se('rect', { x: ar.x0, y: ar.y0, width: ar.x1 - ar.x0, height: ar.y1 - ar.y0, fill: 'none', stroke: '#2563eb', 'stroke-width': 1, 'stroke-dasharray': '4 4', 'pointer-events': 'none', opacity: '.35' }));
+    f.forEach((o, i) => {
+      const g = se('g', { 'data-i': i });
+      g.append(se('rect', { x: o.x, y: o.y, width: o.w, height: o.h, fill: o.tipo === 'texto' ? 'transparent' : o.fill, stroke: o.stroke, 'stroke-width': o.sw, 'stroke-dasharray': o.dash || '' }));
+      lineasTexto(o).forEach((l) => { if (!l.t) return; const t = se('text', { x: l.x, y: l.y, 'font-family': "Barlow Condensed, 'Liberation Sans Narrow', 'Arial Narrow', Arial, sans-serif", 'font-size': o.fs, 'font-weight': 800, fill: o.tc, 'text-anchor': l.an, 'letter-spacing': 1, 'pointer-events': 'none' }); t.textContent = l.t; g.append(t); });
+      if (o.tipo === 'texto' && i !== PE.sel) g.append(se('rect', { x: o.x, y: o.y, width: o.w, height: o.h, fill: 'none', stroke: '#94a3b8', 'stroke-width': 1, 'stroke-dasharray': '3 3', 'pointer-events': 'none' }));
+      svg.append(g);
+    });
+    if (PE.sel >= 0 && f[PE.sel]) {
+      const o = f[PE.sel], k = (PE.svg.clientWidth || 360) / A.ancho, r = Math.max(10, 14 / Math.max(k, 0.3));
+      svg.append(se('rect', { x: o.x, y: o.y, width: o.w, height: o.h, fill: 'none', stroke: '#2563eb', 'stroke-width': 3, 'pointer-events': 'none' }));
+      [['nw', o.x, o.y], ['ne', o.x + o.w, o.y], ['sw', o.x, o.y + o.h], ['se', o.x + o.w, o.y + o.h]].forEach(([h, cx, cy]) => svg.append(se('circle', { cx, cy, r, fill: '#2563eb', stroke: '#fff', 'stroke-width': 2, 'data-h': h })));
+    }
+    ponerGestos(svg); PE.caja.append(svg);
+  }
+  function ponerGestos(svg) {
+    const ptrs = new Map(); let drag = null, pinch = null;
+    const pos = (e) => { const p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; const m = svg.getScreenCTM(); return m ? p.matrixTransform(m.inverse()) : { x: 0, y: 0 }; };
+    const A = PE.d.area, W = PE.d.ancho, H = PE.d.alto;
+    const dentro = (o) => { o.x = Math.max(A.x0 - 20, Math.min(A.x1 - Math.min(o.w, 30), o.x)); o.y = Math.max(A.y0 - 10, Math.min(A.y1 - Math.min(o.h, 20), o.y)); };
+    let rafP = false; const redib = () => { if (rafP) return; rafP = true; requestAnimationFrame(() => { rafP = false; dibujarEditor(); }); };
+    svg.addEventListener('pointerdown', (e) => {
+      if (PE.modo !== 'editar') return; e.preventDefault(); const p = pos(e); ptrs.set(e.pointerId, p);
+      try { svg.setPointerCapture(e.pointerId); } catch (x) {}
+      if (ptrs.size === 2 && PE.sel >= 0) { const v = [...ptrs.values()], o = PE.f[PE.sel]; guardarUndo(); drag = null; pinch = { w0: o.w, h0: o.h, cx: o.x + o.w / 2, cy: o.y + o.h / 2, dx0: Math.abs(v[0].x - v[1].x), dy0: Math.abs(v[0].y - v[1].y), d0: Math.hypot(v[0].x - v[1].x, v[0].y - v[1].y) || 1 }; return; }
+      if (ptrs.size > 1) return;
+      const hd = e.target.getAttribute && e.target.getAttribute('data-h');
+      if (hd && PE.sel >= 0) { guardarUndo(); const o = PE.f[PE.sel]; drag = { tipo: 'esq', h: hd, x0: o.x, y0: o.y, w0: o.w, h0: o.h }; return; }
+      const g = e.target.closest && e.target.closest('[data-i]');
+      if (g) { const i = +g.getAttribute('data-i'), o = PE.f[i]; if (PE.sel !== i) { PE.sel = i; panelEditor(); } let dentroDe = [];
+        if (o.tipo === 'zona') dentroDe = PE.f.map((q, j) => j).filter((j) => j !== i && PE.f[j].x >= o.x - 1 && PE.f[j].y >= o.y - 1 && PE.f[j].x + PE.f[j].w <= o.x + o.w + 1 && PE.f[j].y + PE.f[j].h <= o.y + o.h + 1);
+        drag = { tipo: 'mover', i, ox: p.x - o.x, oy: p.y - o.y, undo: false, hijos: dentroDe.map((j) => [j, PE.f[j].x - o.x, PE.f[j].y - o.y]) }; redib(); return; }
+      if (PE.sel !== -1) { PE.sel = -1; panelEditor(); redib(); }
+    });
+    svg.addEventListener('pointermove', (e) => {
+      if (!ptrs.has(e.pointerId)) return; const p = pos(e); ptrs.set(e.pointerId, p);
+      if (pinch && ptrs.size >= 2 && PE.sel >= 0) {
+        const v = [...ptrs.values()], o = PE.f[PE.sel], dx = Math.abs(v[0].x - v[1].x), dy = Math.abs(v[0].y - v[1].y), d = Math.hypot(v[0].x - v[1].x, v[0].y - v[1].y);
+        let w = pinch.w0, h = pinch.h0;
+        if (pinch.dx0 > 40 && pinch.dy0 > 40) { w = pinch.w0 * dx / pinch.dx0; h = pinch.h0 * dy / pinch.dy0; }
+        else if (pinch.dx0 >= pinch.dy0) w = pinch.w0 * dx / Math.max(pinch.dx0, 1); else h = pinch.h0 * dy / Math.max(pinch.dy0, 1);
+        o.w = Math.max(10, Math.min(W, snap(w))); o.h = Math.max(10, Math.min(H, snap(h))); o.x = snap(pinch.cx - o.w / 2); o.y = snap(pinch.cy - o.h / 2); dentro(o); PE.sucio = true; redib(); return;
+      }
+      if (!drag) return; e.preventDefault();
+      if (drag.tipo === 'mover') {
+        const o = PE.f[drag.i]; if (!drag.undo) { guardarUndo(); drag.undo = true; }
+        o.x = snap(p.x - drag.ox); o.y = snap(p.y - drag.oy); dentro(o); drag.hijos.forEach(([j, dx, dy]) => { PE.f[j].x = o.x + dx; PE.f[j].y = o.y + dy; }); PE.sucio = true; redib();
+      } else if (drag.tipo === 'esq') {
+        const o = PE.f[PE.sel]; let x0 = drag.x0, y0 = drag.y0, x1 = drag.x0 + drag.w0, y1 = drag.y0 + drag.h0;
+        if (drag.h.includes('w')) x0 = Math.min(snap(p.x), x1 - 10); else x1 = Math.max(snap(p.x), x0 + 10);
+        if (drag.h.includes('n')) y0 = Math.min(snap(p.y), y1 - 10); else y1 = Math.max(snap(p.y), y0 + 10);
+        o.x = x0; o.y = y0; o.w = x1 - x0; o.h = y1 - y0; PE.sucio = true; redib(); panelEditor(true);
+      }
+    });
+    const fin = (e) => { ptrs.delete(e.pointerId); if (ptrs.size < 2) pinch = null; if (ptrs.size === 0) { const hubo = drag; drag = null; if (hubo) panelEditor(true); } };
+    svg.addEventListener('pointerup', fin); svg.addEventListener('pointercancel', fin);
+  }
+  function panelEditor(solo) {
+    const p = PE.panel, o = PE.f[PE.sel];
+    if (solo && PE.panelSel === PE.sel && o && PE.tam) { PE.tam.textContent = 'Tamaño: ' + Math.round(o.w) + ' × ' + Math.round(o.h) + ' · posición ' + Math.round(o.x) + ', ' + Math.round(o.y); return; }
+    PE.panelSel = PE.sel; p.replaceChildren(); PE.tam = null;
+    if (!o) { p.append(mk('div', 'Toca una figura para editarla. Para mover o estirar, usa ☝️ Editar; para recorrer el plano, ✋ Desplazar.', 'note')); return; }
+    const c = mk('div', null, 'card'); c.style.marginTop = '10px';
+    c.append(mk('b', (o.codigo ? o.codigo + ' · ' : '') + ({ cuadrante: 'Cuadrante', estante: 'Estante', zona: 'Zona', sala: 'Sala', mesa: 'Mesa', libre: 'Espacio libre', linea: 'Línea', texto: 'Texto' }[o.tipo] || o.tipo)));
+    PE.tam = mk('div', 'Tamaño: ' + Math.round(o.w) + ' × ' + Math.round(o.h) + ' · posición ' + Math.round(o.x) + ', ' + Math.round(o.y), 'note'); c.append(PE.tam);
+    if (o.tipo !== 'linea') { c.append(mk('label', 'Texto (usa Enter para otra línea)')); const ta = mk('textarea'); ta.rows = 2; ta.style.cssText = 'width:100%;padding:10px;font-size:16px;border-radius:10px;border:2px solid var(--bd)'; ta.value = o.etiqueta || ''; ta.addEventListener('input', () => { o.etiqueta = ta.value.slice(0, 80); PE.sucio = true; dibujarEditor(); }); ta.addEventListener('focus', () => guardarUndo()); c.append(ta); }
+    const paso = (txt, fn) => bt(txt, 'sm', () => { guardarUndo(); fn(); o.w = Math.max(10, o.w); o.h = Math.max(10, o.h); PE.sucio = true; dibujarEditor(); panelEditor(true); });
+    const t1 = mk('div', null, 'chips'); t1.append(mk('span', 'Ancho', 'note'), paso('−', () => { o.w = Math.max(10, o.w - 4); }), paso('＋', () => { o.w += 4; }), mk('span', 'Alto', 'note'), paso('−', () => { o.h = Math.max(10, o.h - 4); }), paso('＋', () => { o.h += 4; }), paso('↻ Girar 90°', () => { const cx = o.x + o.w / 2, cy = o.y + o.h / 2, t = o.w; o.w = o.h; o.h = t; o.x = snap(cx - o.w / 2); o.y = snap(cy - o.h / 2); }), paso('Letra −', () => { o.fs = Math.max(8, o.fs - 2); }), paso('Letra ＋', () => { o.fs = Math.min(60, o.fs + 2); })); c.append(t1);
+    const t2 = mk('div', null, 'chips'); t2.append(mk('span', o.tipo === 'texto' ? 'Color del texto' : 'Color', 'note'));
+    COLORES.forEach(([col, n]) => { const b = bt(n, 'sm', () => { guardarUndo(); if (o.tipo === 'texto') o.tc = col; else { o.fill = col; if (o.tipo !== 'libre') o.tc = (col === '#111111') ? '#FFFFFF' : '#111111'; } PE.sucio = true; dibujarEditor(); }); b.style.borderLeft = '14px solid ' + col; t2.append(b); }); c.append(t2);
+    const t3 = mk('div', null, 'chips');
+    t3.append(bt('⧉ Duplicar', 'sm', () => { if (o.codigo) { msgEd('Una figura con código no se duplica: usa "+ Cuadrante" para crear uno nuevo.', 'am'); return; } guardarUndo(); const q = cl(o); q.x = snap(q.x + 12); q.y = snap(q.y + 12); PE.f.push(q); PE.sel = PE.f.length - 1; PE.sucio = true; dibujarEditor(); panelEditor(); }),
+      bt('⬆ Al frente', 'sm', () => { guardarUndo(); const q = PE.f.splice(PE.sel, 1)[0]; PE.f.push(q); PE.sel = PE.f.length - 1; PE.sucio = true; dibujarEditor(); panelEditor(true); }),
+      bt('⬇ Al fondo', 'sm', () => { guardarUndo(); const q = PE.f.splice(PE.sel, 1)[0]; PE.f.unshift(q); PE.sel = 0; PE.sucio = true; dibujarEditor(); panelEditor(true); }));
+    let paso1 = 0; const qd = bt(o.codigo ? 'Quitar del plano' : '🗑️ Quitar', 'sm', () => { if (!paso1) { paso1 = 1; qd.textContent = '¿Seguro? Toca otra vez'; setTimeout(() => { paso1 = 0; qd.textContent = o.codigo ? 'Quitar del plano' : '🗑️ Quitar'; }, 5000); return; } guardarUndo(); PE.f.splice(PE.sel, 1); PE.sel = -1; PE.sucio = true; dibujarEditor(); panelEditor(); });
+    t3.append(qd);
+    if (o.codigo && (o.tipo === 'cuadrante' || o.tipo === 'estante')) {
+      let paso2 = 0; const el2 = bt('🗑️ Eliminar el cuadrante', 'sm', async () => {
+        if (!paso2) { paso2 = 1; el2.textContent = 'Se borra el cuadrante ' + o.codigo + ': toca otra vez'; setTimeout(() => { paso2 = 0; el2.textContent = '🗑️ Eliminar el cuadrante'; }, 5000); return; }
+        try { await rpc('bodega_cuadrante_quitar', { p_codigo: o.codigo }); const cod = o.codigo; guardarUndo(); PE.f = PE.f.filter((q) => q.codigo !== cod); PE.sel = -1; PE.sucio = true; dibujarEditor(); panelEditor(); await guardarPlano(); msgEd('✓ Cuadrante ' + cod + ' eliminado y plano guardado.', 'ok'); }
+        catch (e) { msgEd('⛔ ' + e.message, 'no'); }
+      }); t3.append(el2);
+    }
+    c.append(t3); p.append(c);
+  }
+
   // ---------- Mapa: plano tocable de cada bodega (lee los recuadros de la base) ----------
-  const M = { bod: 'b1', data: null, svg: {}, sel: null, msg: null, hl: null, q: '' };
+  const M = { bod: 'b1', data: null, svg: {}, sel: null, msg: null, hl: null, q: '', puede: null };
   async function mapa(datos) {
     const el = $('#vmapa');
     if (!M.data || datos !== false) { el.replaceChildren(mk('div', 'Cargando…', 'note')); try { M.data = await rpc('bodega_mapa', {}); } catch (e) { el.replaceChildren(mk('div', '⛔ ' + e.message, 'msg no')); return; } }
+    if (M.puede == null) { try { M.puede = !!(await rpc('bodega_puede_plano', {})); } catch (e) { M.puede = false; } }
     if (M.svg[M.bod] == null) { let t = ''; try { const r = await rpc('hs_plano', { p_bodega: M.bod.toUpperCase() }); t = (r && r.svg) || ''; } catch (e) { t = ''; } if (!t) { try { const r = await fetch('planos/' + M.bod + '.svg?v=' + Date.now()); t = r.ok ? await r.text() : ''; } catch (e) { t = ''; } } M.svg[M.bod] = t; }
     pintarMapa();
   }
@@ -486,6 +654,7 @@ header button{background:transparent;border:1px solid #666;color:#fff;border-rad
     const el = $('#vmapa'), D = M.data, por = {}; D.areas.forEach((a) => { por[a.codigo] = a; });
     const card = mk('div', null, 'card'), chips = mk('div', null, 'chips');
     [['b1', 'Bodega 1 · 2º piso'], ['b2', 'Bodega 2 · 1er piso']].forEach(([k, t]) => { const b = bt(t, '', () => { M.bod = k; M.sel = null; M.msg = null; mapa(false); }); b.setAttribute('aria-pressed', String(M.bod === k)); chips.append(b); });
+    if (M.puede) chips.append(bt('✏️ Editar plano', 'sm pr', () => { editarPlano(); }));
     card.append(mk('h2', '🗺️ Mapa'), chips, mk('div', D.hay_conteo ? '🟩 contado completo · 🟨 contado a medias · sin color: nada contado todavía. Toca un recuadro.' : 'Toca un recuadro para ver qué hay ahí.', 'note'));
     const box = mk('div'); box.style.cssText = 'margin-top:10px;overflow:auto';
     const txt = M.svg[M.bod] || ''; let svg = null;
@@ -509,7 +678,6 @@ header button{background:transparent;border:1px solid #666;color:#fff;border-rad
     if (svg && sin.length) { const ch = mk('div', null, 'chips'); ch.append(mk('span', 'Cuadrantes sin dibujo en el plano:', 'note')); sin.forEach((a) => { const b = bt(a.codigo + (a.skus_contados ? ' · ' + a.skus_contados : ''), '', () => { M.sel = a.codigo; M.msg = null; pintarMapa(); }); b.setAttribute('aria-pressed', String(M.sel === a.codigo)); ch.append(b); }); card.append(ch); }
     el.replaceChildren(card);
     if (M.sel) el.append(panelArea(por));
-    if (D.admin) el.append(panelCrear());
   }
   function panelArea(por) {
     const a = por[M.sel], D = M.data, c = mk('div', null, 'card area');
@@ -520,7 +688,7 @@ header button{background:transparent;border:1px solid #666;color:#fff;border-rad
     if (hijos.length) { const ch = mk('div', null, 'chips'); hijos.forEach((h) => ch.append(bt(h.codigo.replace(/^.*-/, '') + (h.skus_contados ? ' · ' + h.skus_contados : ''), '', () => { M.sel = h.codigo; pintarMapa(); }))); c.append(ch); }
     const acc = mk('div', null, 'chips');
     if (D.hay_conteo && !hijos.length) acc.append(bt('📋 Contar aquí', 'sm pr', () => { try { localStorage.setItem('hs-conteo-ub', a.codigo); } catch (e) {} ir('conteo'); }));
-    if (D.admin && a.nivel === 'cuadrante') {
+    if ((D.admin || M.puede) && a.nivel === 'cuadrante') {
       let paso = 0; const q = bt('🗑️ Quitar cuadrante', 'sm', async () => {
         if (!paso) { paso = 1; q.textContent = '¿Seguro? Toca otra vez'; setTimeout(() => { paso = 0; q.textContent = '🗑️ Quitar cuadrante'; }, 5000); return; }
         try { await rpc('bodega_cuadrante_quitar', { p_codigo: a.codigo }); M.msg = { t: '✓ Cuadrante ' + a.codigo + ' quitado.', k: 'ok' }; M.sel = null; mapa(true); } catch (e) { M.msg = { t: '⛔ ' + e.message, k: 'no' }; pintarMapa(); }
