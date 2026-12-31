@@ -447,12 +447,36 @@ header button{background:transparent;border:1px solid #666;color:#fff;border-rad
 
 
   // ---------- Mapa: plano tocable de cada bodega (lee los recuadros de la base) ----------
-  const M = { bod: 'b1', data: null, svg: {}, sel: null, msg: null };
+  const M = { bod: 'b1', data: null, svg: {}, sel: null, msg: null, hl: null, q: '' };
   async function mapa(datos) {
     const el = $('#vmapa');
     if (!M.data || datos !== false) { el.replaceChildren(mk('div', 'Cargando…', 'note')); try { M.data = await rpc('bodega_mapa', {}); } catch (e) { el.replaceChildren(mk('div', '⛔ ' + e.message, 'msg no')); return; } }
     if (M.svg[M.bod] == null) { let t = ''; try { const r = await rpc('hs_plano', { p_bodega: M.bod.toUpperCase() }); t = (r && r.svg) || ''; } catch (e) { t = ''; } if (!t) { try { const r = await fetch('planos/' + M.bod + '.svg?v=' + Date.now()); t = r.ok ? await r.text() : ''; } catch (e) { t = ''; } } M.svg[M.bod] = t; }
     pintarMapa();
+  }
+  const ubEnArea = (ub, cod) => { ub = String(ub || '').toUpperCase().replace(/\s+/g, ''); cod = String(cod || '').toUpperCase(); return ub === cod || (ub.startsWith(cod) && !/\d/.test(ub.charAt(cod.length) || 'x')); };
+  const bodDeUb = (ub) => (/^B1/i.test(ub) || /^E\d/i.test(ub)) ? 'b1' : (/^B2/i.test(ub) ? 'b2' : null);
+  function buscadorMapa(por) {
+    const w = mk('div'); w.style.cssText = 'margin:8px 0';
+    const inp = mk('input', null, 'big'); inp.placeholder = '🔎 Busca un producto: código, nombre, ubicación…'; inp.autocomplete = 'off'; inp.value = M.q || '';
+    const res = mk('div'); let t = null, n = 0;
+    const pintar = (R) => {
+      res.replaceChildren();
+      if (!R.length) { res.append(mk('div', 'No encontré nada con eso.', 'note')); return; }
+      R.forEach((x) => {
+        const f = mk('div', null, 'fila'); f.append(mk('b', x.sku + ' · stock ' + (+x.stock)), mk('div', x.nombre || ''));
+        const ch = mk('div', null, 'chips'); const ubs = [];
+        if (x.ubs.picking) ubs.push({ u: x.ubs.picking, t: 'picking' });
+        (x.ubs.reservas || []).forEach((r) => ubs.push({ u: r.ubicacion, t: (+r.cantidad) + ' u. reserva' }));
+        (x.ubs.contadas || []).forEach((r) => ubs.push({ u: r.ubicacion, t: (+r.cantidad) + ' u. contadas' }));
+        if (!ubs.length) ch.append(mk('span', 'Sin ubicación registrada', 'note'));
+        ubs.forEach((o) => { const b = bt('📍 ' + o.u + ' · ' + o.t, 'sm', () => { const todas = ubs.map((z) => z.u); M.hl = todas; M.q = inp.value; const b2 = bodDeUb(o.u); if (b2) M.bod = b2; M.sel = null; mapa(false); setTimeout(() => { const v = $('#vmapa svg'); if (v) v.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 80); }); ch.append(b); });
+        f.append(ch); res.append(f);
+      });
+    };
+    inp.addEventListener('input', () => { clearTimeout(t); const v = inp.value.trim(); if (!v) { M.hl = null; M.q = ''; res.replaceChildren(); return; } t = setTimeout(async () => { const k = ++n; try { const R = await rpc('bodega_buscar_ub', { p_q: v }); if (k === n) pintar(R); } catch (e) { res.replaceChildren(mk('div', '⛔ ' + e.message, 'msg no')); } }, 300); });
+    w.append(inp, res); if (M.q) setTimeout(() => inp.dispatchEvent(new Event('input')), 0);
+    return w;
   }
   function colorArea(a, D) {
     if (!a || !D.hay_conteo || !(a.skus_contados > 0)) return null;
@@ -475,11 +499,12 @@ header button{background:transparent;border:1px solid #666;color:#fff;border-rad
         const formas = g.querySelectorAll('rect,polygon'), col = colorArea(por[cod], D);
         if (col) formas.forEach((f, i) => { if (i === 0 || f.tagName === 'polygon') f.setAttribute('fill', col); });
         if (M.sel === cod) formas.forEach((f) => { f.setAttribute('stroke', '#2563eb'); f.setAttribute('stroke-width', '5'); });
+        if (M.hl && M.hl.some((u) => ubEnArea(u, cod))) formas.forEach((f, i) => { if (i === 0 || f.tagName === 'polygon') f.setAttribute('fill', '#F472B6'); f.setAttribute('stroke', '#BE185D'); f.setAttribute('stroke-width', '6'); });
         g.addEventListener('click', () => { M.sel = cod; M.msg = null; pintarMapa(); const p = $('#vmapa .area'); if (p) p.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); });
       });
       box.append(svg);
     }
-    card.append(box);
+    card.append(buscadorMapa(por), box);
     const sin = D.areas.filter((a) => a.nivel === 'cuadrante' && a.bodega === M.bod.toUpperCase() && !dibujados.has(a.codigo));
     if (svg && sin.length) { const ch = mk('div', null, 'chips'); ch.append(mk('span', 'Cuadrantes sin dibujo en el plano:', 'note')); sin.forEach((a) => { const b = bt(a.codigo + (a.skus_contados ? ' · ' + a.skus_contados : ''), '', () => { M.sel = a.codigo; M.msg = null; pintarMapa(); }); b.setAttribute('aria-pressed', String(M.sel === a.codigo)); ch.append(b); }); card.append(ch); }
     el.replaceChildren(card);
@@ -543,10 +568,13 @@ header button{background:transparent;border:1px solid #666;color:#fff;border-rad
       const pk = mk('div', null, 'stk'); pk.append(document.createTextNode('Picking: '), mk('b', f.picking || 'sin ubicación'), document.createTextNode(' · hay ' + (+f.en_picking) + ' u. ahí · reserva ' + (+f.en_reserva) + ' u. · total ' + (+f.stock))); b.append(pk);
       if (+f.en_picking < 0) b.append(mk('div', '⚠️ En el picking figuran ' + (+f.en_picking) + ' u.: se vendió más de lo que había en picking. Haz una repo para cuadrar.', 'msg am'));
       if (exito) b.append(mk('div', exito, 'msg ok'));
-      if (!f.reservas.length) { b.append(mk('div', 'No hay reserva registrada de este producto. Las reservas se registran cuando Diego aprueba el conteo.', 'note')); area.append(b); return; }
-      b.append(mk('label', '1. ¿De dónde sacas?'));
+      const cont = f.contadas || [];
+      if (!f.reservas.length && !cont.length) { b.append(mk('div', 'No hay reserva registrada de este producto. Las reservas se registran cuando Diego aprueba el conteo.', 'note')); area.append(b); return; }
+      b.append(mk('label', '1. ¿De dónde sacas? Elige una ubicación'));
       let desde = null; const bs = mk('div', null, 'chips'); const q = mk('input', null, 'big'); q.inputMode = 'numeric'; q.placeholder = 'Cantidad que mueves'; const hacia = mk('input', null, 'big'); hacia.value = f.picking || ''; hacia.placeholder = 'Ej: B1-C-E12F5'; hacia.autocapitalize = 'characters';
-      f.reservas.forEach((r) => { const x = mk('button', r.ubicacion + ' · ' + (+r.cantidad) + ' u.', 'mot'); x.type = 'button'; x.setAttribute('aria-pressed', 'false'); x.addEventListener('click', () => { desde = r; bs.querySelectorAll('button').forEach((y) => y.setAttribute('aria-pressed', String(y === x))); q.value = +r.cantidad; q.focus(); q.select(); }); bs.append(x); if (f.reservas.length === 1) setTimeout(() => x.click(), 0); });
+      const aviso = mk('div', '', 'msg am'); aviso.style.display = 'none';
+      f.reservas.forEach((r) => { const x = mk('button', r.ubicacion + ' · ' + (+r.cantidad) + ' u.', 'mot'); x.type = 'button'; x.setAttribute('aria-pressed', 'false'); x.addEventListener('click', () => { desde = r; aviso.style.display = 'none'; bs.querySelectorAll('button').forEach((y) => y.setAttribute('aria-pressed', String(y === x))); q.value = +r.cantidad; q.focus(); q.select(); }); bs.append(x); if (f.reservas.length === 1 && !cont.length) setTimeout(() => x.click(), 0); });
+      cont.forEach((r) => { const x = mk('button', r.ubicacion + ' · ' + (+r.cantidad) + ' u. contadas', 'mot'); x.type = 'button'; x.style.opacity = '.7'; x.setAttribute('aria-pressed', 'false'); x.addEventListener('click', () => { desde = null; bs.querySelectorAll('button').forEach((y) => y.setAttribute('aria-pressed', String(y === x))); aviso.textContent = '📋 En ' + r.ubicacion + ' hay ' + (+r.cantidad) + ' u. contadas por ' + (r.contador || 'conteo') + ', pero el conteo aún no está aprobado, así que el sistema todavía no las tiene como reserva. Se podrán mover cuando Diego apruebe el conteo.'; aviso.style.display = ''; }); bs.append(x); });
       const ok = bt('Mover', 'go', async () => {
         if (!desde) { dec('Elige de dónde sacas.', 'no'); sonar(false); return; }
         const n = Math.round(+String(q.value).replace(',', '.')); if (!(n > 0)) { dec('Escribe cuántas unidades mueves.', 'no'); sonar(false); return q.focus(); }
@@ -555,7 +583,7 @@ header button{background:transparent;border:1px solid #666;color:#fff;border-rad
         try { const r = await rpc('bodega_repo_mover', { p_sku: f.sku, p_desde: desde.ubicacion, p_cantidad: n, p_hacia: hacia.value.trim(), p_nota: null }); dec(''); sonar(true); pintar(r, '✓ Moviste ' + n + ' u. de ' + desde.ubicacion + ' a ' + r.picking + '. Stock total sin cambios (' + (+r.stock) + ').'); cod.value = ''; cargarLista(); }
         catch (e) { ok.disabled = false; dec('⛔ ' + e.message + ' — no se movió nada.', 'no'); sonar(false); }
       });
-      b.append(bs, mk('label', '2. Cuántas'), q, mk('label', '3. A qué ubicación de picking (si cambia, la anterior queda como reserva)'), hacia, ok); area.append(b);
+      b.append(bs, aviso, mk('label', '2. Cuántas'), q, mk('label', '3. A qué ubicación de picking (si cambia, la anterior queda como reserva)'), hacia, ok); area.append(b);
     }
     cod.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); ficha(cod.value.trim()); } });
     async function cargarLista() {
